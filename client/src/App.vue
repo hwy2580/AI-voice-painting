@@ -14,12 +14,12 @@
       <section class="chat-section">
         <ChatLog :messages="messages" />
       </section>
-
-      <!-- Voice Control -->
-      <section class="voice-section">
-        <VoicePanel ref="voicePanelRef" :onRecordingComplete="handleRecordingComplete" />
-      </section>
     </main>
+
+    <!-- Voice Control -->
+    <footer class="voice-section">
+      <VoicePanel ref="voicePanelRef" :onRecordingComplete="handleRecordingComplete" />
+    </footer>
   </div>
 </template>
 
@@ -92,11 +92,11 @@ async function handleRecordingComplete(blob) {
 
     // Step 2: Generate SVG drawing based on chat result
     addMessage('thinking', '正在生成绘图...');
-    const drawResult = await drawSVG(replyText);
+    const drawResult = await drawSVG(chatResult.prompt || replyText);
 
     removeLastMessage('thinking');
-    if (drawResult.svg) {
-      svgContent.value = drawResult.svg;
+    if (drawResult.content) {
+      svgContent.value = drawResult.content;
       addMessage('system', 'SVG 绘图已生成');
     }
 
@@ -172,20 +172,19 @@ html, body {
   display: flex;
   flex-direction: column;
   height: 100vh;
-  max-width: 900px;
-  margin: 0 auto;
+  width: 100%;
   background: #fff;
-  box-shadow: 0 0 20px rgba(0, 0, 0, 0.05);
 }
 
 .app-header {
-  padding: 16px 24px;
+  padding: 12px 24px;
   border-bottom: 1px solid #eee;
   text-align: center;
+  flex-shrink: 0;
 }
 
 .app-header h1 {
-  font-size: 20px;
+  font-size: 18px;
   font-weight: 600;
   color: #2c3e50;
 }
@@ -193,20 +192,20 @@ html, body {
 .app-main {
   flex: 1;
   display: flex;
-  flex-direction: column;
   overflow: hidden;
 }
 
 .canvas-section {
   flex: 1;
   padding: 16px;
-  min-height: 0;
+  min-width: 0;
+  border-right: 1px solid #eee;
 }
 
 .chat-section {
-  height: 200px;
-  border-top: 1px solid #eee;
-  border-bottom: 1px solid #eee;
+  width: 350px;
+  display: flex;
+  flex-direction: column;
   flex-shrink: 0;
 }
 
@@ -214,6 +213,24 @@ html, body {
   padding: 16px;
   display: flex;
   justify-content: center;
+  border-top: 1px solid #eee;
   flex-shrink: 0;
+}
+
+/* 响应式：小屏幕时切换为上下布局 */
+@media (max-width: 768px) {
+  .app-main {
+    flex-direction: column;
+  }
+
+  .canvas-section {
+    border-right: none;
+    border-bottom: 1px solid #eee;
+  }
+
+  .chat-section {
+    width: 100%;
+    height: 250px;
+  }
 }
 </style>
