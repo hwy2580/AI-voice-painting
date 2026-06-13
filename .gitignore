@@ -1,0 +1,35 @@
+# 设计文档（本地维护，不提交）
+md/
+
+# 依赖
+node_modules/
+
+# 环境变量和敏感信息
+.env
+.env.local
+.env.*.local
+config.json
+*.key
+*.pem
+
+# 构建输出
+dist/
+build/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# 日志
+*.log
+npm-debug.log*
+
+# 临时文件
+*.tmp
+*.temp
