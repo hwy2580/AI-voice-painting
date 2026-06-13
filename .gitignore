@@ -15,6 +15,7 @@ config.json
 # 构建输出
 dist/
 build/
+client/dist/
 
 # IDE
 .vscode/
