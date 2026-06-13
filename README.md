@@ -40,8 +40,6 @@
 
 ## 快速开始
 
-> ⚠️ 项目开发中，以下为规划内容
-
 ### 环境要求
 
 - Node.js >= 18
@@ -58,8 +56,8 @@ cd AI-voice-painting
 npm install
 
 # 配置 API Key
-cp config.example.json config.json
-# 编辑 config.json，填入你的 API Key
+cp server/config.example.json server/config.json
+# 编辑 server/config.json，填入你的 API Key
 
 # 启动开发服务器
 npm run dev
@@ -67,14 +65,14 @@ npm run dev
 
 ### 配置说明
 
-在 `config.json` 中配置以下内容：
+在 `server/config.json` 中配置以下内容：
 
 - **ASR**: 语音识别服务（browser/server）
 - **TTS**: 文字转语音服务（browser/server）
 - **LLM**: 大语言模型（OpenAI/Anthropic）
 - **文生图**: 图片生成服务（OpenAI DALL-E）
 
-> ⚠️ 请勿将包含 API Key 的 config.json 提交到仓库
+> ⚠️ 请勿将包含 API Key 的 server/config.json 提交到仓库
 
 ## 项目结构
 
@@ -98,13 +96,13 @@ AI-voice-painting/
 
 | 模块 | 状态 | 说明 |
 |------|------|------|
-| F1: 基础框架 | ⏳ 待开始 | 项目脚手架、配置管理 |
-| F2: 语音输入 | ⏳ 待开始 | VAD 录音、浏览器 ASR |
-| F3: LLM 对话 | ⏳ 待开始 | 意图理解、提示词优化 |
-| F4: SVG 绘图 | ⏳ 待开始 | SVG 生成、渲染 |
+| F1: 基础框架 | ✅ 已完成 | 项目脚手架、配置管理 |
+| F2: 语音输入 | ✅ 已完成 | VAD 录音、浏览器 ASR（待集成） |
+| F3: LLM 对话 | ✅ 已完成 | 意图理解、提示词优化 |
+| F4: SVG 绘图 | ✅ 已完成 | SVG 生成、渲染 |
 | F5: 文生图 | ⏳ 待开始 | 文生图 API 调用 |
-| F6: TTS 反馈 | ⏳ 待开始 | 浏览器 TTS |
-| F7: SSE 流式 | ⏳ 待开始 | 实时状态推送 |
+| F6: TTS 反馈 | ✅ 已完成 | 浏览器 TTS |
+| F7: SSE 流式 | ✅ 已完成 | 实时状态推送 |
 | F8: 错误处理 | ⏳ 待开始 | 错误处理、降级策略 |
 | F9: 服务端 ASR | ⏳ 待开始 | Whisper 集成 |
 | F10: 服务端 TTS | ⏳ 待开始 | OpenAI TTS 集成 |
