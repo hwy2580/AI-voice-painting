@@ -6,9 +6,10 @@
 
 - 🎤 纯语音交互 — 无需鼠标和键盘
 - 🎨 两种绘图方式 — SVG 矢量图 + AI 文生图
+- 🖼️ 图生图编辑 — 基于已生成图片进行修改
 - 🗣️ 智能对话 — 支持语音修正、取消、重试
 - 🔊 语音反馈 — TTS 实时播报状态和结果
-- ⚙️ 可配置 — ASR/TTS/LLM 均可切换 provider
+- ⚙️ 可配置 — ASR/TTS/LLM/文生图均可切换 provider
 
 ## 技术栈
 
@@ -18,25 +19,34 @@
 | 后端 | Node.js + Express   |
 | 通信 | HTTP + SSE 流式输出 |
 
+## 使用的 AI 服务
+
+| 服务   | Provider        | 模型                      | 说明                          |
+| ------ | --------------- | ------------------------- | ----------------------------- |
+| LLM    | DeepSeek        | deepseek-v4-flash         | 意图理解、提示词优化          |
+| 文生图 | Agnes AI        | agnes-image-2.0-flash     | 文生图、图生图、多图合成      |
+| ASR    | 浏览器 Web Speech API | —                   | 语音识别（免费，无需 API Key）|
+| TTS    | 浏览器 Speech Synthesis | —                 | 语音合成（免费，无需 API Key）|
+
+> 💡 文生图模型 `agnes-image-2.0-flash` 支持文生图、图生图和多图合成，当前免费使用。
+
 ## 依赖说明
 
 ### 核心依赖
 
-| 依赖          | 用途                        | 是否原创 |
-| ------------- | --------------------------- | -------- |
-| Vue 3         | 前端框架                    | 否       |
-| Vite          | 前端构建工具                | 否       |
-| Express       | 后端 Web 框架               | 否       |
-| OpenAI SDK    | LLM/ASR/TTS/文生图 API 调用 | 否       |
-| Anthropic SDK | LLM API 调用（可选）        | 否       |
+| 依赖          | 用途                        |
+| ------------- | --------------------------- |
+| Vue 3         | 前端框架                    |
+| Vite          | 前端构建工具                |
+| Express       | 后端 Web 框架               |
+| OpenAI SDK    | LLM/文生图 API 调用         |
 
 ### 原创功能
 
-- 语音交互控制流程（VAD 录音 → ASR → LLM 理解 → 绘图 → TTS 反馈）
-- 两步确认机制（可配置）
+- 语音交互控制流程（ASR → LLM 理解 → 绘图 → TTS 反馈）
+- 图生图修改（基于原图进行编辑）
 - SVG/文生图自动判断 + 用户语音切换
 - 完整的错误处理和降级策略
-- 纯语音配置面板
 
 ## 快速开始
 
@@ -67,12 +77,37 @@ npm run dev
 
 在 `server/config.json` 中配置以下内容：
 
-- **ASR**: 语音识别服务（browser/server）
-- **TTS**: 文字转语音服务（browser/server）
-- **LLM**: 大语言模型（OpenAI/Anthropic）
-- **文生图**: 图片生成服务（OpenAI DALL-E）
+```json
+{
+  "llm": {
+    "provider": "openai",
+    "apiKey": "your-deepseek-api-key",
+    "baseUrl": "https://api.deepseek.com",
+    "model": "deepseek-v4-flash"
+  },
+  "imageGen": {
+    "provider": "agnes",
+    "apiKey": "your-agnes-api-key",
+    "baseUrl": "https://apihub.agnes-ai.com/v1",
+    "model": "agnes-image-2.0-flash",
+    "size": "1024x1024"
+  }
+}
+```
 
 > ⚠️ 请勿将包含 API Key 的 server/config.json 提交到仓库
+
+## 使用方法
+
+1. 启动服务后，打开浏览器访问 `http://localhost:5173`
+2. 点击麦克风按钮或直接输入文字
+3. 说出你想画的内容，例如：
+   - 「画一只橘猫」
+   - 「画一个日落场景」
+4. 等待 AI 生成图片
+5. 如需修改，继续说：
+   - 「把背景换成草坪」
+   - 「把猫改成黑色」
 
 ## 项目结构
 
@@ -94,19 +129,29 @@ AI-voice-painting/
 
 ## 开发进度
 
-| 模块            | 状态      | 说明                             |
-| --------------- | --------- | -------------------------------- |
-| F1: 基础框架    | ✅ 已完成 | 项目脚手架、配置管理             |
-| F2: 语音输入    | ✅ 已完成 | 浏览器 ASR、麦克风权限           |
-| F3: LLM 对话    | ✅ 已完成 | 意图理解、提示词优化             |
-| F4: SVG 绘图    | ✅ 已完成 | SVG 生成、渲染                   |
-| F5: 文生图      | ✅ 已完成 | DALL-E 3 API 调用、图片渲染      |
-| F6: TTS 反馈    | ✅ 已完成 | 浏览器 TTS                       |
-| F7: SSE 流式    | ✅ 已完成 | 实时状态推送                     |
-| F8: 错误处理    | ✅ 已完成 | ASR 重试、绘图降级、网络错误处理 |
-| F9: 服务端 ASR  | ⏳ 待开始 | Whisper 集成                     |
-| F10: 服务端 TTS | ⏳ 待开始 | OpenAI TTS 集成                  |
-| F11: 配置面板   | ⏳ 待开始 | 语音配置界面                     |
+| 模块            | 状态      | 说明                                    |
+| --------------- | --------- | --------------------------------------- |
+| F1: 基础框架    | ✅ 已完成 | 项目脚手架、配置管理                    |
+| F2: 语音输入    | ✅ 已完成 | 浏览器 ASR、麦克风权限                  |
+| F3: LLM 对话    | ✅ 已完成 | 意图理解、提示词优化                    |
+| F4: SVG 绘图    | ✅ 已完成 | SVG 生成、渲染                          |
+| F5: 文生图      | ✅ 已完成 | Agnes 文生图、图生图、多图合成          |
+| F6: TTS 反馈    | ✅ 已完成 | 浏览器 TTS                              |
+| F7: SSE 流式    | ✅ 已完成 | 实时状态推送                            |
+| F8: 错误处理    | ✅ 已完成 | ASR 重试、绘图降级、网络错误处理        |
+| F9: 服务端 ASR  | ⏳ 待开始 | Whisper 集成                            |
+| F10: 服务端 TTS | ⏳ 待开始 | OpenAI TTS 集成                         |
+| F11: 配置面板   | ⏳ 待开始 | 语音配置界面                            |
+
+## 支持的文生图 Provider
+
+| Provider | 模型                    | 说明                          |
+| -------- | ----------------------- | ----------------------------- |
+| agnes    | agnes-image-2.0-flash   | 推荐，支持文生图、图生图      |
+| openai   | dall-e-3                | OpenAI DALL-E 3               |
+| qwen     | wanx-v1                 | 通义千问                      |
+| zhipu    | cogview-3               | 智谱 CogView                  |
+| baidu    | wenxin-yige             | 文心一格                      |
 
 ## 相关文档
 
