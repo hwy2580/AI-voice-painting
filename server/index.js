@@ -19,6 +19,7 @@ app.use('/api/draw', require('./routes/draw'));
 app.use('/api/stream', require('./routes/stream'));
 app.use('/api/asr', require('./routes/asr'));
 app.use('/api/tts', require('./routes/tts'));
+app.use('/api/config', require('./routes/config'));
 
 // 健康检查
 app.get('/api/health', (req, res) => {
