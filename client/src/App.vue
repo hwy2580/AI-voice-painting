@@ -1,7 +1,7 @@
 <template>
   <div id="app">
     <header class="app-header">
-      <h1>AI 语音绘图</h1>
+      <h1>🎨 AI 语音绘图</h1>
     </header>
 
     <main class="app-main">
@@ -522,11 +522,29 @@ onUnmounted(() => {
   box-sizing: border-box;
 }
 
+:root {
+  --primary: #6366f1;
+  --primary-light: #818cf8;
+  --primary-dark: #4f46e5;
+  --bg-start: #f8f9fa;
+  --bg-end: #e9ecef;
+  --card-bg: #ffffff;
+  --card-shadow: 0 2px 12px rgba(0, 0, 0, 0.08);
+  --card-shadow-hover: 0 4px 20px rgba(0, 0, 0, 0.12);
+  --text-primary: #1e293b;
+  --text-secondary: #64748b;
+  --text-muted: #94a3b8;
+  --border: #e2e8f0;
+  --radius: 14px;
+  --radius-sm: 10px;
+  --radius-xs: 8px;
+}
+
 html, body {
   height: 100%;
   font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
-  color: #333;
-  background: #f5f5f5;
+  color: var(--text-primary);
+  background: linear-gradient(135deg, var(--bg-start), var(--bg-end));
 }
 
 #app {
@@ -534,20 +552,22 @@ html, body {
   flex-direction: column;
   height: 100vh;
   width: 100%;
-  background: #fff;
 }
 
 .app-header {
-  padding: 12px 24px;
-  border-bottom: 1px solid #eee;
+  padding: 14px 24px;
   text-align: center;
   flex-shrink: 0;
+  background: var(--card-bg);
+  border-bottom: 1px solid var(--border);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.04);
 }
 
 .app-header h1 {
   font-size: 18px;
-  font-weight: 600;
-  color: #2c3e50;
+  font-weight: 700;
+  color: var(--text-primary);
+  letter-spacing: 0.5px;
 }
 
 .app-main {
@@ -560,126 +580,142 @@ html, body {
   flex: 1;
   padding: 16px;
   min-width: 0;
-  border-right: 1px solid #eee;
 }
 
 .chat-section {
-  width: 350px;
+  width: 360px;
   display: flex;
   flex-direction: column;
   flex-shrink: 0;
+  background: var(--card-bg);
+  border-left: 1px solid var(--border);
 }
 
 .voice-section {
-  padding: 16px;
+  padding: 14px 16px;
   display: flex;
-  justify-content: center;
-  border-top: 1px solid #eee;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  background: var(--card-bg);
+  border-top: 1px solid var(--border);
   flex-shrink: 0;
 }
 
 .input-group {
   display: flex;
-  gap: 8px;
+  gap: 10px;
   width: 100%;
-  max-width: 500px;
+  max-width: 520px;
 }
 
 .text-input {
   flex: 1;
-  padding: 12px 16px;
+  padding: 12px 18px;
   font-size: 14px;
-  border: 2px solid #ddd;
-  border-radius: 25px;
+  border: 1.5px solid var(--border);
+  border-radius: 24px;
   outline: none;
-  transition: border-color 0.3s;
+  background: var(--bg-start);
+  color: var(--text-primary);
+  transition: all 0.2s;
 }
 
 .text-input:focus {
-  border-color: #4CAF50;
+  border-color: var(--primary-light);
+  background: var(--card-bg);
+  box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.1);
+}
+
+.text-input::placeholder {
+  color: var(--text-muted);
 }
 
 .voice-btn {
-  padding: 12px 16px;
-  font-size: 18px;
-  border: 2px solid #4CAF50;
-  background: #fff;
-  color: #4CAF50;
-  border-radius: 50%;
-  cursor: pointer;
-  transition: all 0.3s;
   width: 48px;
   height: 48px;
+  border: none;
+  background: linear-gradient(135deg, var(--primary), var(--primary-dark));
+  color: #fff;
+  border-radius: 50%;
+  cursor: pointer;
+  font-size: 20px;
   display: flex;
   align-items: center;
   justify-content: center;
+  transition: all 0.25s;
+  box-shadow: 0 2px 8px rgba(99, 102, 241, 0.35);
+  flex-shrink: 0;
 }
 
 .voice-btn:hover {
-  background: #4CAF50;
-  color: #fff;
+  transform: scale(1.08);
+  box-shadow: 0 4px 16px rgba(99, 102, 241, 0.45);
+}
+
+.voice-btn:active {
+  transform: scale(0.95);
 }
 
 .voice-btn.listening {
-  background: #f44336;
-  border-color: #f44336;
-  color: #fff;
+  background: linear-gradient(135deg, #ef4444, #dc2626);
+  box-shadow: 0 2px 8px rgba(239, 68, 68, 0.4);
   animation: pulse 1.5s infinite;
 }
 
 .voice-btn.waiting {
-  background: #2196F3;
-  border-color: #2196F3;
-  color: #fff;
+  background: linear-gradient(135deg, var(--primary-light), var(--primary));
+  box-shadow: 0 2px 8px rgba(99, 102, 241, 0.3);
   animation: pulse-slow 2.5s infinite;
 }
 
 .voice-btn.processing {
-  background: #FF9800;
-  border-color: #FF9800;
-  color: #fff;
+  background: linear-gradient(135deg, #f59e0b, #d97706);
+  box-shadow: 0 2px 8px rgba(245, 158, 11, 0.4);
 }
 
 .voice-status {
-  text-align: center;
   font-size: 13px;
-  color: #666;
-  margin-top: 8px;
-  padding: 6px 12px;
-  background: #f5f5f5;
-  border-radius: 16px;
-  display: inline-block;
+  color: var(--text-secondary);
+  padding: 4px 14px;
+  background: var(--bg-start);
+  border-radius: 12px;
+  border: 1px solid var(--border);
 }
 
 @keyframes pulse-slow {
-  0% { transform: scale(1); box-shadow: 0 0 0 0 rgba(33, 150, 243, 0.4); }
-  50% { transform: scale(1.02); box-shadow: 0 0 0 8px rgba(33, 150, 243, 0); }
-  100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(33, 150, 243, 0); }
+  0% { transform: scale(1); box-shadow: 0 2px 8px rgba(99, 102, 241, 0.3); }
+  50% { transform: scale(1.05); box-shadow: 0 4px 20px rgba(99, 102, 241, 0.15); }
+  100% { transform: scale(1); box-shadow: 0 2px 8px rgba(99, 102, 241, 0.3); }
 }
 
 @keyframes pulse {
   0% { transform: scale(1); }
-  50% { transform: scale(1.05); }
+  50% { transform: scale(1.08); }
   100% { transform: scale(1); }
 }
 
 .settings-btn {
   position: fixed;
-  top: 16px;
-  right: 16px;
-  background: rgba(0, 0, 0, 0.5);
-  border: none;
-  color: white;
-  font-size: 20px;
-  width: 40px;
-  height: 40px;
-  border-radius: 50%;
+  top: 14px;
+  right: 14px;
+  background: var(--card-bg);
+  border: 1px solid var(--border);
+  color: var(--text-secondary);
+  font-size: 18px;
+  width: 38px;
+  height: 38px;
+  border-radius: var(--radius-xs);
   cursor: pointer;
   z-index: 100;
+  transition: all 0.2s;
+  box-shadow: var(--card-shadow);
 }
 
 .settings-btn:hover {
-  background: rgba(0, 0, 0, 0.7);
+  color: var(--primary);
+  border-color: var(--primary-light);
+  box-shadow: var(--card-shadow-hover);
 }
 
 /* 响应式：小屏幕时切换为上下布局 */
@@ -689,13 +725,13 @@ html, body {
   }
 
   .canvas-section {
-    border-right: none;
-    border-bottom: 1px solid #eee;
+    border-bottom: 1px solid var(--border);
   }
 
   .chat-section {
     width: 100%;
     height: 250px;
+    border-left: none;
   }
 }
 </style>

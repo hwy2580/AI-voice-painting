@@ -6,10 +6,8 @@
         <img :src="imageUrl" alt="生成的图片" class="canvas-image" />
       </div>
       <div v-else class="canvas-empty">
-        <svg viewBox="0 0 24 24" width="48" height="48" class="canvas-empty-icon">
-          <path fill="currentColor" d="M21 3H3c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h18c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm0 16H3V5h18v14zM5 15h14v3H5z"/>
-        </svg>
-        <p class="canvas-empty-text">等待生成绘图</p>
+        <div class="canvas-empty-icon">🎨</div>
+        <p class="canvas-empty-title">等待生成绘图</p>
         <p class="canvas-empty-hint">用语音描述你想要的图形</p>
       </div>
     </div>
@@ -63,10 +61,10 @@ defineEmits(['select-history']);
   width: 100%;
   height: 100%;
   min-height: 300px;
-  border: 2px dashed #e0e0e0;
-  border-radius: 12px;
-  background: #fafafa;
+  border-radius: 14px;
+  background: #ffffff;
   overflow: hidden;
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.08);
 }
 
 .canvas-main {
@@ -75,6 +73,7 @@ defineEmits(['select-history']);
   align-items: center;
   justify-content: center;
   min-height: 0;
+  background: linear-gradient(135deg, #f8f9fa, #f1f5f9);
 }
 
 .canvas-content {
@@ -95,7 +94,8 @@ defineEmits(['select-history']);
   max-width: 100%;
   max-height: 100%;
   object-fit: contain;
-  border-radius: 8px;
+  border-radius: 10px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.1);
 }
 
 .canvas-empty {
@@ -103,17 +103,19 @@ defineEmits(['select-history']);
   flex-direction: column;
   align-items: center;
   gap: 8px;
-  color: #bbb;
+  color: #94a3b8;
 }
 
 .canvas-empty-icon {
+  font-size: 48px;
   opacity: 0.5;
 }
 
-.canvas-empty-text {
+.canvas-empty-title {
   margin: 0;
   font-size: 16px;
-  font-weight: 500;
+  font-weight: 600;
+  color: #64748b;
 }
 
 .canvas-empty-hint {
@@ -125,7 +127,7 @@ defineEmits(['select-history']);
 /* History bar */
 .history-bar {
   flex-shrink: 0;
-  border-top: 1px solid #eee;
+  border-top: 1px solid #e2e8f0;
   background: #fff;
   padding: 8px 12px;
 }
@@ -135,6 +137,7 @@ defineEmits(['select-history']);
   gap: 8px;
   overflow-x: auto;
   scrollbar-width: thin;
+  scrollbar-color: #cbd5e1 transparent;
 }
 
 .history-list::-webkit-scrollbar {
@@ -142,7 +145,7 @@ defineEmits(['select-history']);
 }
 
 .history-list::-webkit-scrollbar-thumb {
-  background: #ccc;
+  background: #cbd5e1;
   border-radius: 2px;
 }
 
@@ -155,25 +158,27 @@ defineEmits(['select-history']);
   gap: 4px;
   cursor: pointer;
   padding: 4px;
-  border-radius: 6px;
+  border-radius: 10px;
   border: 2px solid transparent;
-  transition: border-color 0.2s;
+  transition: all 0.2s;
 }
 
 .history-thumb:hover {
-  border-color: #ccc;
+  background: #f1f5f9;
+  border-color: #e2e8f0;
 }
 
 .history-thumb.active {
-  border-color: #4a9eff;
+  border-color: #6366f1;
+  background: #eef2ff;
 }
 
 .thumb-svg {
   width: 44px;
   height: 44px;
-  border-radius: 4px;
+  border-radius: 8px;
   background: #fff;
-  border: 1px solid #eee;
+  border: 1px solid #e2e8f0;
   overflow: hidden;
   display: flex;
   align-items: center;
@@ -188,14 +193,14 @@ defineEmits(['select-history']);
 .thumb-img {
   width: 44px;
   height: 44px;
-  border-radius: 4px;
+  border-radius: 8px;
   object-fit: cover;
-  border: 1px solid #eee;
+  border: 1px solid #e2e8f0;
 }
 
 .thumb-label {
   font-size: 10px;
-  color: #999;
+  color: #94a3b8;
   white-space: nowrap;
 }
 </style>
