@@ -4,7 +4,7 @@
     "serverConfig": {
       "apiKey": "",
       "baseUrl": "",
-      "model": "qwen3-asr-flash-realtime",
+      "model": "qwen3-asr-flash",
       "language": "zh-CN"
     }
   },
@@ -13,8 +13,8 @@
     "serverConfig": {
       "apiKey": "",
       "baseUrl": "",
-      "model": "cosyvoice-v3-plus",
-      "voice": "longxiaochun"
+      "model": "qwen3-tts-flash",
+      "voice": "Cherry"
     }
   },
   "llm": {

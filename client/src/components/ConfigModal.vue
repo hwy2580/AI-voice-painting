@@ -31,9 +31,8 @@
             <div class="form-group">
               <label>Model</label>
               <select v-model="config.asr.serverConfig.model">
-                <option value="qwen3-asr-flash-realtime">qwen3-asr-flash-realtime（多语言实时转录）</option>
-                <option value="fun-asr-realtime">fun-asr-realtime（实时转录，支持热词）</option>
-                <option value="fun-asr">fun-asr（批量转录，支持说话人分离）</option>
+                <option value="qwen3-asr-flash">qwen3-asr-flash（推荐，支持 OpenAI 兼容）</option>
+                <option value="qwen3-asr-flash-filetrans">qwen3-asr-flash-filetrans（长音频文件转写）</option>
               </select>
             </div>
           </template>
@@ -62,11 +61,9 @@
             <div class="form-group">
               <label>Model</label>
               <select v-model="config.tts.serverConfig.model">
-                <option value="cosyvoice-v3-plus">cosyvoice-v3-plus（高品质，丰富音色库）</option>
-                <option value="qwen3-tts-instruct-flash">qwen3-tts-instruct-flash（指令控制语速、情感）</option>
+                <option value="qwen3-tts-flash">qwen3-tts-flash（推荐，HTTP API）</option>
+                <option value="qwen3-tts-instruct-flash">qwen3-tts-instruct-flash（支持指令控制）</option>
               </select>
-            </div>
-              <input v-else type="text" v-model="config.tts.serverConfig.model" placeholder="tts-1" />
             </div>
             <div class="form-group">
               <label>Voice</label>
@@ -167,7 +164,7 @@ const defaultConfig = {
     serverConfig: {
       apiKey: '',
       baseUrl: '',
-      model: 'qwen3-asr-flash-realtime',
+      model: 'qwen3-asr-flash',
       language: 'zh-CN',
     },
   },
@@ -176,8 +173,8 @@ const defaultConfig = {
     serverConfig: {
       apiKey: '',
       baseUrl: '',
-      model: 'cosyvoice-v3-plus',
-      voice: 'longxiaochun',
+      model: 'qwen3-tts-flash',
+      voice: 'Cherry',
     },
   },
   llm: {
