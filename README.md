@@ -9,15 +9,18 @@
 - 🖼️ 图生图编辑 — 基于已生成图片进行修改
 - 🗣️ 智能对话 — 支持语音修正、取消、重试
 - 🔊 语音反馈 — TTS 实时播报状态和结果
-- ⚙️ 可配置 — ASR/TTS/LLM/文生图均可切换 provider
+- 🎯 服务端 VAD — 自动检测语音结束，无需手动停止
+- ⚙️ 可配置 — TTS/LLM/文生图均可切换 provider
 
 ## 技术栈
 
-| 层   | 技术                |
-| ---- | ------------------- |
-| 前端 | Vue 3 (Vite)        |
-| 后端 | Node.js + Express   |
-| 通信 | HTTP + SSE 流式输出 |
+| 层   | 技术                          |
+| ---- | ----------------------------- |
+| 前端 | Vue 3 (Vite)                  |
+| 后端 | Node.js + Express             |
+| 通信 | HTTP + SSE + WebSocket        |
+| ASR  | Qwen Realtime ASR（WebSocket）|
+| TTS  | Qwen TTS / 浏览器 Speech API  |
 
 ## 使用的 AI 服务
 
@@ -25,24 +28,26 @@
 | ------ | -------- | ---- | ---- |
 | LLM    | DeepSeek | deepseek-v4-flash | 意图理解、提示词优化 |
 | 文生图 | Agnes AI | agnes-image-2.0-flash | 文生图、图生图、多图合成 |
-| ASR    | 浏览器 / Qwen | Web Speech API / qwen3-asr-flash-realtime | 语音识别（可配置） |
-| TTS    | 浏览器 / Qwen | Speech Synthesis / cosyvoice-v3-plus | 语音合成（可配置） |
+| ASR    | Qwen | qwen3-asr-flash-realtime | WebSocket 实时语音识别 + 服务端 VAD |
+| TTS    | 浏览器 / Qwen | Speech Synthesis / qwen3-tts-flash | 语音合成（可配置） |
 
-> 💡 ASR/TTS 默认使用浏览器原生 API（免费，无需 API Key）。如需更好的效果，可在配置面板中切换为服务端 Provider。
+> 💡 ASR 使用 Qwen Realtime ASR（WebSocket + 服务端 VAD），需要 DashScope API Key。TTS 默认使用浏览器原生 API，可切换为服务端 Qwen TTS。
 
 ## 依赖说明
 
 ### 核心依赖
 
-| 依赖       | 用途                |
-| ---------- | ------------------- |
-| Vue 3      | 前端框架            |
-| Vite       | 前端构建工具        |
-| Express    | 后端 Web 框架       |
-| OpenAI SDK | LLM/文生图 API 调用 |
+| 依赖       | 用途                    |
+| ---------- | ----------------------- |
+| Vue 3      | 前端框架                |
+| Vite       | 前端构建工具            |
+| Express    | 后端 Web 框架           |
+| ws         | WebSocket 服务端        |
+| OpenAI SDK | LLM/文生图 API 调用     |
 
 ### 原创功能
 
+- WebSocket 实时语音识别 + 服务端 VAD 自动停止
 - 语音交互控制流程（ASR → LLM 理解 → 绘图 → TTS 反馈）
 - 图生图修改（基于原图进行编辑）
 - SVG/文生图自动判断 + 用户语音切换
@@ -80,21 +85,19 @@ npm run dev
 ```json
 {
   "asr": {
-    "provider": "browser",
     "serverConfig": {
       "apiKey": "your-dashscope-api-key",
-      "baseUrl": "",
       "model": "qwen3-asr-flash-realtime",
-      "language": "zh-CN"
+      "language": "zh"
     }
   },
   "tts": {
-    "provider": "browser",
+    "provider": "server",
     "serverConfig": {
       "apiKey": "your-dashscope-api-key",
-      "baseUrl": "",
-      "model": "cosyvoice-v3-plus",
-      "voice": "longxiaochun"
+      "baseUrl": "https://dashscope.aliyuncs.com",
+      "model": "qwen3-tts-flash",
+      "voice": "Cherry"
     }
   },
   "llm": {
@@ -116,10 +119,10 @@ npm run dev
 
 | 字段 | 说明 |
 |------|------|
-| `asr.provider` | `"browser"` 使用浏览器 ASR，`"server"` 使用服务端 ASR（Qwen） |
-| `asr.serverConfig.model` | ASR 模型（`qwen3-asr-flash-realtime`、`fun-asr-realtime`、`fun-asr`） |
+| `asr.serverConfig.apiKey` | DashScope API Key（必填） |
+| `asr.serverConfig.language` | 识别语言（`zh` 中文、`en` 英文、`ja` 日文、`ko` 韩文） |
 | `tts.provider` | `"browser"` 使用浏览器 TTS，`"server"` 使用服务端 TTS（Qwen） |
-| `tts.serverConfig.model` | TTS 模型（`cosyvoice-v3-plus`、`qwen3-tts-instruct-flash`） |
+| `tts.serverConfig.model` | TTS 模型（`qwen3-tts-flash`、`qwen3-tts-instruct-flash`） |
 | `llm.provider` | LLM Provider（`"openai"` 或 `"anthropic"`） |
 | `imageGen.provider` | 文生图 Provider（`"agnes"`、`"openai"`、`"qwen"`、`"zhipu"`） |
 
@@ -129,16 +132,16 @@ npm run dev
 
 ## 使用方法
 
-1. 启动服务后，打开浏览器访问 `http://localhost:5173`
-2. 点击麦克风按钮或直接输入文字
-3. 说出你想画的内容，例如：
+1. 启动服务后，打开浏览器访问 `http://localhost:3000`
+2. 点击麦克风按钮开始说话（或直接输入文字）
+3. 说完后自动停止识别（服务端 VAD），例如：
    - 「画一只橘猫」
    - 「画一个日落场景」
 4. 等待 AI 生成图片
 5. 如需修改，继续说：
    - 「把背景换成草坪」
    - 「把猫改成黑色」
-6. 点击右上角 ⚙ 按钮可打开配置面板，切换 ASR/TTS/LLM/文生图 Provider
+6. 点击右上角 ⚙ 按钮可打开配置面板
 
 ## 项目结构
 
@@ -148,7 +151,6 @@ AI-voice-painting/
 │   ├── routes/          # API 路由
 │   │   ├── chat.js      # /api/chat LLM 交互
 │   │   ├── draw.js      # /api/draw SVG/文生图
-│   │   ├── asr.js       # /api/asr 语音转文字
 │   │   ├── tts.js       # /api/tts 文字转语音
 │   │   ├── stream.js    # /api/stream SSE 流式
 │   │   └── config.js    # /api/config 配置管理
@@ -156,8 +158,8 @@ AI-voice-painting/
 │   │   ├── llm.js       # LLM 调用封装
 │   │   ├── svg-gen.js   # SVG 代码生成
 │   │   ├── image-gen.js # 文生图 API 调用
-│   │   ├── asr/         # ASR Provider（OpenAI、Qwen）
-│   │   └── tts/         # TTS Provider（OpenAI、Qwen）
+│   │   ├── asr/         # ASR（WebSocket 代理）
+│   │   └── tts/         # TTS Provider（Qwen）
 │   └── config.json      # 配置文件（不提交）
 ├── client/              # 前端代码
 │   ├── src/
@@ -174,16 +176,16 @@ AI-voice-painting/
 | 模块            | 状态      | 说明                             |
 | --------------- | --------- | -------------------------------- |
 | F1: 基础框架    | ✅ 已完成 | 项目脚手架、配置管理             |
-| F2: 语音输入    | ✅ 已完成 | 浏览器 ASR、麦克风权限           |
+| F2: 语音输入    | ✅ 已完成 | Qwen Realtime ASR + 服务端 VAD   |
 | F3: LLM 对话    | ✅ 已完成 | 意图理解、提示词优化             |
 | F4: SVG 绘图    | ✅ 已完成 | SVG 生成、渲染                   |
 | F5: 文生图      | ✅ 已完成 | Agnes 文生图、图生图、多图合成   |
-| F6: TTS 反馈    | ✅ 已完成 | 浏览器 TTS                       |
+| F6: TTS 反馈    | ✅ 已完成 | 浏览器 TTS / Qwen TTS            |
 | F7: SSE 流式    | ✅ 已完成 | 实时状态推送                     |
-| F8: 错误处理    | ✅ 已完成 | ASR 重试、绘图降级、网络错误处理 |
-| F9: 服务端 ASR  | ✅ 已完成 | 多 Provider 支持（OpenAI、Qwen） |
-| F10: 服务端 TTS | ✅ 已完成 | 多 Provider 支持（Qwen、OpenAI） |
-| F11: 配置面板   | ✅ 已完成 | Web 配置面板 + 语音控制          |
+| F8: 错误处理    | ✅ 已完成 | 绘图降级、网络错误处理           |
+| F9: 实时 ASR    | ✅ 已完成 | WebSocket + 服务端 VAD 自动停止  |
+| F10: 服务端 TTS | ✅ 已完成 | Qwen TTS 支持                    |
+| F11: 配置面板   | ✅ 已完成 | Web 配置面板                     |
 
 ## 支持的文生图 Provider
 
@@ -194,21 +196,18 @@ AI-voice-painting/
 | qwen | qwen-image-2.0 | 通义千问 |
 | zhipu | cogview-3-flash | 智谱 CogView |
 
-### 支持的 ASR Provider
+### ASR
 
-| Provider | 模型 | 说明 |
-|----------|------|------|
-| browser | Web Speech API | 浏览器原生，无需 API Key |
-| qwen | qwen3-asr-flash-realtime | 通义听悟，多语言实时转录 |
-| qwen | fun-asr-realtime | 通义听悟，实时转录，支持热词 |
-| qwen | fun-asr | 通义听悟，批量转录，支持说话人分离 |
+| 模型 | 说明 |
+|------|------|
+| qwen3-asr-flash-realtime | WebSocket 实时语音识别 + 服务端 VAD（唯一支持） |
 
 ### 支持的 TTS Provider
 
 | Provider | 模型 | 说明 |
 |----------|------|------|
 | browser | Speech Synthesis | 浏览器原生，无需 API Key |
-| qwen | cosyvoice-v3-plus | 通义语音合成，高品质，丰富音色库 |
+| qwen | qwen3-tts-flash | 通义语音合成，HTTP API |
 | qwen | qwen3-tts-instruct-flash | 通义语音合成，指令控制语速、情感 |
 
 ## 相关文档

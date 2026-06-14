@@ -1,11 +1,9 @@
 {
   "asr": {
-    "provider": "browser",
     "serverConfig": {
       "apiKey": "",
-      "baseUrl": "",
-      "model": "qwen3-asr-flash",
-      "language": "zh-CN"
+      "model": "qwen3-asr-flash-realtime",
+      "language": "zh"
     }
   },
   "tts": {

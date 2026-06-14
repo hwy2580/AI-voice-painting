@@ -12,30 +12,18 @@
         <section class="config-section">
           <h3>🎤 语音识别 (ASR)</h3>
           <div class="form-group">
-            <label>Provider</label>
-            <select v-model="config.asr.provider">
-              <option value="browser">浏览器</option>
-              <option value="server">服务端</option>
+            <label>API Key</label>
+            <input type="password" v-model="config.asr.serverConfig.apiKey" placeholder="sk-..." />
+          </div>
+          <div class="form-group">
+            <label>识别语言</label>
+            <select v-model="config.asr.serverConfig.language">
+              <option value="zh">中文</option>
+              <option value="en">英文</option>
+              <option value="ja">日文</option>
+              <option value="ko">韩文</option>
             </select>
           </div>
-
-          <template v-if="config.asr.provider === 'server'">
-            <div class="form-group">
-              <label>API Key</label>
-              <input type="password" v-model="config.asr.serverConfig.apiKey" placeholder="sk-..." />
-            </div>
-            <div class="form-group">
-              <label>Base URL (可选)</label>
-              <input type="text" v-model="config.asr.serverConfig.baseUrl" placeholder="默认使用 dashscope.aliyuncs.com" />
-            </div>
-            <div class="form-group">
-              <label>Model</label>
-              <select v-model="config.asr.serverConfig.model">
-                <option value="qwen3-asr-flash">qwen3-asr-flash（推荐，支持 OpenAI 兼容）</option>
-                <option value="qwen3-asr-flash-filetrans">qwen3-asr-flash-filetrans（长音频文件转写）</option>
-              </select>
-            </div>
-          </template>
         </section>
 
         <!-- TTS 配置 -->
@@ -160,12 +148,9 @@ const saving = ref(false);
 
 const defaultConfig = {
   asr: {
-    provider: 'browser',
     serverConfig: {
       apiKey: '',
-      baseUrl: '',
-      model: 'qwen3-asr-flash',
-      language: 'zh-CN',
+      language: 'zh',
     },
   },
   tts: {
