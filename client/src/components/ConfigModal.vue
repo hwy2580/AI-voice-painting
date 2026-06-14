@@ -63,15 +63,27 @@
               <input type="text" v-model="config.tts.serverConfig.baseUrl" placeholder="默认使用 dashscope.aliyuncs.com" />
             </div>
             <div class="form-group">
-              <label>Model</label>
-              <select v-model="config.tts.serverConfig.model">
-                <option value="qwen3-tts-flash">qwen3-tts-flash（推荐，HTTP API）</option>
-                <option value="qwen3-tts-instruct-flash">qwen3-tts-instruct-flash（支持指令控制）</option>
+              <label>音色</label>
+              <select v-model="config.tts.serverConfig.voice">
+                <optgroup label="👩 女声">
+                  <option value="Cherry">Cherry — 阳光友善（默认）</option>
+                  <option value="Serena">Serena — 温柔</option>
+                  <option value="Momo">Momo — 俏皮可爱</option>
+                  <option value="Bunny">Bunny — 萌力小女孩</option>
+                  <option value="Mia">Mia — 温柔乖巧</option>
+                </optgroup>
+                <optgroup label="👨 男声">
+                  <option value="Ethan">Ethan — 阳光温暖</option>
+                  <option value="Moon">Moon — 潇洒帅气</option>
+                  <option value="Kai">Kai — 治愈声线</option>
+                  <option value="Mochi">Mochi — 聪明机智</option>
+                  <option value="Eldric Sage">Eldric Sage — 沉稳睿智</option>
+                </optgroup>
+                <optgroup label="🗣 方言特色">
+                  <option value="Dylan">Dylan — 北京胡同</option>
+                  <option value="Sunny">Sunny — 四川甜妹</option>
+                </optgroup>
               </select>
-            </div>
-            <div class="form-group">
-              <label>Voice</label>
-              <input type="text" v-model="config.tts.serverConfig.voice" placeholder="longxiaochun" />
             </div>
           </template>
         </section>
@@ -177,7 +189,6 @@ const defaultConfig = {
     serverConfig: {
       apiKey: '',
       baseUrl: '',
-      model: 'qwen3-tts-flash',
       voice: 'Cherry',
     },
   },
