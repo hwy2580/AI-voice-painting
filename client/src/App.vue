@@ -251,10 +251,12 @@ async function toggleServerASR() {
           realtimeASR = null;
         },
         onSpeechStart: () => {
+          if (asrMode.value === 'processing') return;
           removeLastMessage('system');
           addMessage('system', '🎤 正在聆听...');
         },
         onSpeechEnd: () => {
+          if (asrMode.value === 'processing') return;
           removeLastMessage('system');
           addMessage('system', '正在识别...');
         },
