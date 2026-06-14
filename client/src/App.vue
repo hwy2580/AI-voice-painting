@@ -162,8 +162,10 @@ async function handleVoiceInput(userText) {
     conversation.value.push({ role: 'assistant', content: replyText });
 
     // Step 2: Generate drawing based on chat result
-    if (chatResult.type === 'draw_intent') {
-      await executeDrawing(chatResult.method || 'svg', chatResult.prompt || userText.trim());
+    if (chatResult.type === 'draw_intent' || chatResult.type === 'modify') {
+      // 如果是修改类型且当前有图片，使用图生图
+      const currentImage = chatResult.type === 'modify' ? imageUrl.value : null;
+      await executeDrawing(chatResult.method || 'svg', chatResult.prompt || userText.trim(), currentImage);
     }
 
     // Step 3: TTS feedback
@@ -186,18 +188,18 @@ async function handleVoiceInput(userText) {
 }
 
 // --- Execute drawing with fallback ---
-async function executeDrawing(method, prompt) {
+async function executeDrawing(method, prompt, image = null) {
   addMessage('thinking', '正在生成绘图...');
 
   try {
     if (method === 'image') {
-      // Try image generation first
-      const result = await drawImage(prompt);
+      // Try image generation first (supports both text-to-image and image-to-image)
+      const result = await drawImage(prompt, image);
       removeLastMessage('thinking');
       if (result.url) {
         imageUrl.value = result.url;
         svgContent.value = ''; // Clear SVG when showing image
-        addMessage('system', '图片生成完成！');
+        addMessage('system', image ? '图片修改完成！' : '图片生成完成！');
       }
     } else {
       // SVG generation

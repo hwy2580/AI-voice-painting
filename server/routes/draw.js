@@ -1,7 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const { generateSVG } = require('../services/svg-gen');
-const { generateImage } = require('../services/image-gen');
+const { generateImage, generateImageFromImage } = require('../services/image-gen');
 
 router.post('/svg', async (req, res) => {
   try {
@@ -30,7 +30,7 @@ router.post('/svg', async (req, res) => {
 
 router.post('/img', async (req, res) => {
   try {
-    const { prompt } = req.body;
+    const { prompt, image } = req.body;
 
     if (!prompt || typeof prompt !== 'string') {
       return res.status(400).json({
@@ -38,7 +38,14 @@ router.post('/img', async (req, res) => {
       });
     }
 
-    const imageUrl = await generateImage(prompt);
+    let imageUrl;
+
+    // 如果传入了 image 参数，使用图生图
+    if (image) {
+      imageUrl = await generateImageFromImage(prompt, image);
+    } else {
+      imageUrl = await generateImage(prompt);
+    }
 
     res.json({
       type: 'image',
