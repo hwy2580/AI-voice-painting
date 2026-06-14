@@ -5,9 +5,9 @@
     </header>
 
     <main class="app-main">
-      <!-- SVG Canvas -->
+      <!-- SVG/Image Canvas -->
       <section class="canvas-section">
-        <CanvasView :svgContent="svgContent" />
+        <CanvasView :svgContent="svgContent" :imageUrl="imageUrl" />
       </section>
 
       <!-- Chat Log -->
@@ -37,29 +37,53 @@
 import { ref, reactive, onMounted, onUnmounted } from 'vue';
 import ChatLog from './components/ChatLog.vue';
 import CanvasView from './components/CanvasView.vue';
-import { sendChat, drawSVG, connectSSE } from './services/api.js';
+import { sendChat, drawSVG, drawImage, connectSSE } from './services/api.js';
 import { TTSPlayer, BrowserASR } from './services/audio.js';
 
 // --- State ---
 const messages = reactive([]);
 const svgContent = ref('');
+const imageUrl = ref('');
 const voicePanelRef = ref(null);
 const conversation = ref([]);
 const textInput = ref('');
+const asrRetryCount = ref(0);
+const MAX_ASR_RETRIES = 3;
 
 // --- TTS & ASR ---
 const tts = new TTSPlayer();
 const asr = new BrowserASR({
   onResult: ({ text, confidence }) => {
     console.log('ASR 结果:', text, '置信度:', confidence);
+    asrRetryCount.value = 0; // 识别成功，重置重试计数
     handleVoiceInput(text);
   },
   onError: (error) => {
     console.error('ASR 错误:', error);
+    asrRetryCount.value++;
+
     if (error === 'network') {
-      addMessage('error', '语音识别需要网络连接，请检查网络或使用文字输入');
+      if (asrRetryCount.value < MAX_ASR_RETRIES) {
+        addMessage('error', '语音识别网络错误，正在重试...');
+        setTimeout(() => {
+          try { asr.start(); } catch (e) { /* ignore */ }
+        }, 1000);
+      } else {
+        addMessage('error', '语音识别需要网络连接，请检查网络或使用文字输入');
+        asrRetryCount.value = 0;
+      }
     } else if (error === 'not-allowed') {
       addMessage('error', '请允许麦克风权限后重试');
+    } else if (error === 'no-speech') {
+      // 没有检测到语音，不提示错误，静默重试
+      if (asrRetryCount.value < MAX_ASR_RETRIES) {
+        setTimeout(() => {
+          try { asr.start(); } catch (e) { /* ignore */ }
+        }, 500);
+      } else {
+        addMessage('system', '没有检测到语音，请点击麦克风重试或使用文字输入');
+        asrRetryCount.value = 0;
+      }
     } else {
       addMessage('error', '语音识别失败: ' + error);
     }
@@ -137,16 +161,9 @@ async function handleVoiceInput(userText) {
     addMessage('system', replyText);
     conversation.value.push({ role: 'assistant', content: replyText });
 
-    // Step 2: Generate SVG drawing based on chat result
+    // Step 2: Generate drawing based on chat result
     if (chatResult.type === 'draw_intent') {
-      addMessage('thinking', '正在生成绘图...');
-      const drawResult = await drawSVG(chatResult.prompt || userText.trim());
-
-      removeLastMessage('thinking');
-      if (drawResult.content) {
-        svgContent.value = drawResult.content;
-        addMessage('system', '绘图完成！');
-      }
+      await executeDrawing(chatResult.method || 'svg', chatResult.prompt || userText.trim());
     }
 
     // Step 3: TTS feedback
@@ -159,6 +176,60 @@ async function handleVoiceInput(userText) {
     removeLastMessage('thinking');
     addMessage('error', '请求失败: ' + err.message);
     console.error('Flow error:', err);
+
+    // 网络错误自动重试
+    if (err.message.includes('网络') || err.message.includes('fetch')) {
+      addMessage('system', '网络不稳定，3秒后自动重试...');
+      setTimeout(() => handleVoiceInput(userText), 3000);
+    }
+  }
+}
+
+// --- Execute drawing with fallback ---
+async function executeDrawing(method, prompt) {
+  addMessage('thinking', '正在生成绘图...');
+
+  try {
+    if (method === 'image') {
+      // Try image generation first
+      const result = await drawImage(prompt);
+      removeLastMessage('thinking');
+      if (result.url) {
+        imageUrl.value = result.url;
+        svgContent.value = ''; // Clear SVG when showing image
+        addMessage('system', '图片生成完成！');
+      }
+    } else {
+      // SVG generation
+      const result = await drawSVG(prompt);
+      removeLastMessage('thinking');
+      if (result.content) {
+        svgContent.value = result.content;
+        imageUrl.value = ''; // Clear image when showing SVG
+        addMessage('system', 'SVG 绘图完成！');
+      }
+    }
+  } catch (err) {
+    removeLastMessage('thinking');
+    console.error('绘图失败:', err);
+
+    // Fallback: if image fails, try SVG
+    if (method === 'image') {
+      addMessage('system', '图片生成遇到问题，尝试用 SVG 方式绘制...');
+      try {
+        const result = await drawSVG(prompt);
+        if (result.content) {
+          svgContent.value = result.content;
+          imageUrl.value = '';
+          addMessage('system', '已用 SVG 方式完成绘图');
+          return;
+        }
+      } catch (svgErr) {
+        console.error('SVG fallback 也失败:', svgErr);
+      }
+    }
+
+    addMessage('error', '绘图失败: ' + err.message);
   }
 }
 
@@ -176,6 +247,10 @@ onMounted(() => {
     onDrawing: (data) => {
       if (data.svg) {
         svgContent.value = data.svg;
+        imageUrl.value = '';
+      } else if (data.url) {
+        imageUrl.value = data.url;
+        svgContent.value = '';
       }
     },
     onChat: (data) => {

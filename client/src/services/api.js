@@ -30,6 +30,21 @@ export async function drawSVG(prompt) {
   return response.json();
 }
 
+export async function drawImage(prompt) {
+  const response = await fetch(`${API_BASE}/draw/img`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ prompt }),
+  });
+
+  if (!response.ok) {
+    const error = await response.json();
+    throw new Error(error.message || '图片生成失败');
+  }
+
+  return response.json();
+}
+
 export function connectSSE(handlers = {}) {
   const eventSource = new EventSource(`${API_BASE}/stream`);
 
