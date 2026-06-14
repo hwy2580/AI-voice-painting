@@ -20,7 +20,18 @@ function getLLMConfig() {
   return config.llm || {};
 }
 
+function getImageGenConfig() {
+  const config = loadConfig();
+  // 如果没有单独的 imageGen 配置，回退到 LLM 配置
+  return config.imageGen || {
+    apiKey: config.llm?.apiKey,
+    baseUrl: config.llm?.baseUrl,
+    model: 'dall-e-3',
+  };
+}
+
 module.exports = {
   loadConfig,
   getLLMConfig,
+  getImageGenConfig,
 };

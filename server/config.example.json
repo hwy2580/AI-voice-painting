@@ -1,8 +1,16 @@
 {
   "llm": {
     "provider": "openai",
-    "apiKey": "your-openai-api-key-here",
+    "apiKey": "your-api-key-here",
     "baseUrl": "https://api.openai.com/v1",
     "model": "gpt-4o"
+  },
+  "imageGen": {
+    "provider": "openai",
+    "apiKey": "",
+    "baseUrl": "",
+    "model": "dall-e-3",
+    "size": "1024x1024",
+    "quality": "standard"
   }
 }
