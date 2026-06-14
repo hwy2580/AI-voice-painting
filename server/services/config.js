@@ -35,9 +35,15 @@ function getASRConfig() {
   return config.asr?.serverConfig || {};
 }
 
+function getTTSConfig() {
+  const config = loadConfig();
+  return config.tts?.serverConfig || {};
+}
+
 module.exports = {
   loadConfig,
   getLLMConfig,
   getImageGenConfig,
   getASRConfig,
+  getTTSConfig,
 };
