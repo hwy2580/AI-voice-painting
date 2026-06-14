@@ -251,6 +251,88 @@ export class VoiceRecorder {
 }
 
 /**
+ * BrowserASR - 浏览器内置语音识别（Web Speech API）
+ */
+export class BrowserASR {
+  constructor({ lang = 'zh-CN', onResult = null, onError = null, onEnd = null } = {}) {
+    this.lang = lang;
+    this.onResult = onResult;
+    this.onError = onError;
+    this.onEnd = onEnd;
+    this.isListening = false;
+
+    // 创建识别实例
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (SpeechRecognition) {
+      this.recognition = new SpeechRecognition();
+      this.recognition.lang = this.lang;
+      this.recognition.continuous = false;
+      this.recognition.interimResults = false;
+
+      this.recognition.onresult = (event) => {
+        const result = event.results[0];
+        const transcript = result[0].transcript;
+        const confidence = result[0].confidence;
+        this.isListening = false;
+        this.onResult?.({ text: transcript, confidence });
+      };
+
+      this.recognition.onerror = (event) => {
+        this.isListening = false;
+        this.onError?.(event.error);
+      };
+
+      this.recognition.onend = () => {
+        this.isListening = false;
+        this.onEnd?.();
+      };
+    } else {
+      this.recognition = null;
+    }
+  }
+
+  /**
+   * 检查浏览器是否支持 Web Speech API
+   * @returns {boolean}
+   */
+  static isSupported() {
+    return !!(window.SpeechRecognition || window.webkitSpeechRecognition);
+  }
+
+  /**
+   * 开始语音识别
+   */
+  start() {
+    if (!this.recognition) {
+      throw new Error('浏览器不支持语音识别');
+    }
+
+    this.recognition.start();
+    this.isListening = true;
+  }
+
+  /**
+   * 停止语音识别
+   */
+  stop() {
+    if (this.recognition) {
+      this.recognition.stop();
+      this.isListening = false;
+    }
+  }
+
+  /**
+   * 取消语音识别
+   */
+  abort() {
+    if (this.recognition) {
+      this.recognition.abort();
+      this.isListening = false;
+    }
+  }
+}
+
+/**
  * TTSPlayer - 浏览器语音合成
  */
 export class TTSPlayer {
