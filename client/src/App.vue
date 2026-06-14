@@ -14,31 +14,60 @@
       <section class="chat-section">
         <ChatLog :messages="messages" />
       </section>
-
-      <!-- Voice Control -->
-      <section class="voice-section">
-        <VoicePanel ref="voicePanelRef" :onRecordingComplete="handleRecordingComplete" />
-      </section>
     </main>
+
+    <!-- Voice Control -->
+    <footer class="voice-section">
+      <div class="input-group">
+        <input
+          v-model="textInput"
+          @keyup.enter="handleTextInput"
+          placeholder="输入文字或点击麦克风说话..."
+          class="text-input"
+        />
+        <button class="voice-btn" :class="{ listening: asr.isListening }" @click="toggleListening">
+          🎤
+        </button>
+      </div>
+    </footer>
   </div>
 </template>
 
 <script setup>
 import { ref, reactive, onMounted, onUnmounted } from 'vue';
-import VoicePanel from './components/VoicePanel.vue';
 import ChatLog from './components/ChatLog.vue';
 import CanvasView from './components/CanvasView.vue';
 import { sendChat, drawSVG, connectSSE } from './services/api.js';
-import { TTSPlayer } from './services/audio.js';
+import { TTSPlayer, BrowserASR } from './services/audio.js';
 
 // --- State ---
 const messages = reactive([]);
 const svgContent = ref('');
 const voicePanelRef = ref(null);
 const conversation = ref([]);
+const textInput = ref('');
 
-// --- TTS ---
+// --- TTS & ASR ---
 const tts = new TTSPlayer();
+const asr = new BrowserASR({
+  onResult: ({ text, confidence }) => {
+    console.log('ASR 结果:', text, '置信度:', confidence);
+    handleVoiceInput(text);
+  },
+  onError: (error) => {
+    console.error('ASR 错误:', error);
+    if (error === 'network') {
+      addMessage('error', '语音识别需要网络连接，请检查网络或使用文字输入');
+    } else if (error === 'not-allowed') {
+      addMessage('error', '请允许麦克风权限后重试');
+    } else {
+      addMessage('error', '语音识别失败: ' + error);
+    }
+  },
+  onEnd: () => {
+    console.log('ASR 结束');
+  },
+});
 
 // --- SSE connection ---
 let eventSource = null;
@@ -50,7 +79,6 @@ function addMessage(role, text) {
 }
 
 function findAndReplaceMessage(role, text) {
-  // Find last message with same role and replace text, or add new
   for (let i = messages.length - 1; i >= 0; i--) {
     if (messages[i].role === role) {
       messages[i].text = text;
@@ -69,12 +97,31 @@ function removeLastMessage(role) {
   }
 }
 
+// --- Toggle ASR listening ---
+function toggleListening() {
+  if (asr.isListening) {
+    asr.stop();
+  } else {
+    try {
+      asr.start();
+      addMessage('system', '正在聆听...');
+    } catch (err) {
+      addMessage('error', err.message);
+    }
+  }
+}
+
+// --- Handle text input ---
+function handleTextInput() {
+  const text = textInput.value.trim();
+  if (text) {
+    textInput.value = '';
+    handleVoiceInput(text);
+  }
+}
+
 // --- Main flow: voice input -> chat -> draw -> TTS ---
-async function handleRecordingComplete(blob) {
-  // For now, we use a simulated text input since we don't have STT
-  // The blob can be sent to a speech-to-text service
-  // Here we prompt the user for demonstration purposes
-  const userText = prompt('语音已录制完成。请输入文字内容（STT 服务待接入）:');
+async function handleVoiceInput(userText) {
   if (!userText || !userText.trim()) return;
 
   addMessage('user', userText.trim());
@@ -86,18 +133,20 @@ async function handleRecordingComplete(blob) {
     const chatResult = await sendChat(userText.trim(), conversation.value);
 
     removeLastMessage('thinking');
-    const replyText = chatResult.reply || chatResult.text || '收到';
+    const replyText = chatResult.response || chatResult.reply || chatResult.text || '收到';
     addMessage('system', replyText);
     conversation.value.push({ role: 'assistant', content: replyText });
 
     // Step 2: Generate SVG drawing based on chat result
-    addMessage('thinking', '正在生成绘图...');
-    const drawResult = await drawSVG(replyText);
+    if (chatResult.type === 'draw_intent') {
+      addMessage('thinking', '正在生成绘图...');
+      const drawResult = await drawSVG(chatResult.prompt || userText.trim());
 
-    removeLastMessage('thinking');
-    if (drawResult.svg) {
-      svgContent.value = drawResult.svg;
-      addMessage('system', 'SVG 绘图已生成');
+      removeLastMessage('thinking');
+      if (drawResult.content) {
+        svgContent.value = drawResult.content;
+        addMessage('system', '绘图完成！');
+      }
     }
 
     // Step 3: TTS feedback
@@ -151,6 +200,7 @@ onUnmounted(() => {
     eventSource = null;
   }
   tts.stop();
+  asr.stop();
 });
 </script>
 
@@ -172,20 +222,19 @@ html, body {
   display: flex;
   flex-direction: column;
   height: 100vh;
-  max-width: 900px;
-  margin: 0 auto;
+  width: 100%;
   background: #fff;
-  box-shadow: 0 0 20px rgba(0, 0, 0, 0.05);
 }
 
 .app-header {
-  padding: 16px 24px;
+  padding: 12px 24px;
   border-bottom: 1px solid #eee;
   text-align: center;
+  flex-shrink: 0;
 }
 
 .app-header h1 {
-  font-size: 20px;
+  font-size: 18px;
   font-weight: 600;
   color: #2c3e50;
 }
@@ -193,20 +242,20 @@ html, body {
 .app-main {
   flex: 1;
   display: flex;
-  flex-direction: column;
   overflow: hidden;
 }
 
 .canvas-section {
   flex: 1;
   padding: 16px;
-  min-height: 0;
+  min-width: 0;
+  border-right: 1px solid #eee;
 }
 
 .chat-section {
-  height: 200px;
-  border-top: 1px solid #eee;
-  border-bottom: 1px solid #eee;
+  width: 350px;
+  display: flex;
+  flex-direction: column;
   flex-shrink: 0;
 }
 
@@ -214,6 +263,79 @@ html, body {
   padding: 16px;
   display: flex;
   justify-content: center;
+  border-top: 1px solid #eee;
   flex-shrink: 0;
+}
+
+.input-group {
+  display: flex;
+  gap: 8px;
+  width: 100%;
+  max-width: 500px;
+}
+
+.text-input {
+  flex: 1;
+  padding: 12px 16px;
+  font-size: 14px;
+  border: 2px solid #ddd;
+  border-radius: 25px;
+  outline: none;
+  transition: border-color 0.3s;
+}
+
+.text-input:focus {
+  border-color: #4CAF50;
+}
+
+.voice-btn {
+  padding: 12px 16px;
+  font-size: 18px;
+  border: 2px solid #4CAF50;
+  background: #fff;
+  color: #4CAF50;
+  border-radius: 50%;
+  cursor: pointer;
+  transition: all 0.3s;
+  width: 48px;
+  height: 48px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.voice-btn:hover {
+  background: #4CAF50;
+  color: #fff;
+}
+
+.voice-btn.listening {
+  background: #f44336;
+  border-color: #f44336;
+  color: #fff;
+  animation: pulse 1.5s infinite;
+}
+
+@keyframes pulse {
+  0% { transform: scale(1); }
+  50% { transform: scale(1.05); }
+  100% { transform: scale(1); }
+}
+
+/* 响应式：小屏幕时切换为上下布局 */
+@media (max-width: 768px) {
+  .app-main {
+    flex-direction: column;
+  }
+
+  .canvas-section {
+    border-right: none;
+    border-bottom: 1px solid #eee;
+  }
+
+  .chat-section {
+    width: 100%;
+    height: 250px;
+  }
 }
 </style>
