@@ -2,6 +2,10 @@
 
 一个纯语音驱动的 Web 绘图应用，用户通过语音指令完成绘图创作，全程无需鼠标或键盘操作。
 
+# 演示视频demo链接
+
+[视频去哪了呢？_哔哩哔哩_bilibili](https://www.bilibili.com/video/BV1nkJK6qEhE/)
+
 ## 功能特性
 
 - 🎤 纯语音交互 — 无需鼠标和键盘
@@ -17,22 +21,22 @@
 
 ## 技术栈
 
-| 层   | 技术                          |
-| ---- | ----------------------------- |
-| 前端 | Vue 3 (Vite)                  |
-| 后端 | Node.js + Express             |
-| 通信 | HTTP + SSE + WebSocket        |
-| ASR  | Qwen Realtime ASR（WebSocket）|
-| TTS  | Qwen TTS / 浏览器 Speech API  |
+| 层   | 技术                           |
+| ---- | ------------------------------ |
+| 前端 | Vue 3 (Vite)                   |
+| 后端 | Node.js + Express              |
+| 通信 | HTTP + SSE + WebSocket         |
+| ASR  | Qwen Realtime ASR（WebSocket） |
+| TTS  | Qwen TTS / 浏览器 Speech API   |
 
 ## 使用的 AI 服务
 
-| 服务   | Provider | 模型 | 说明 |
-| ------ | -------- | ---- | ---- |
-| LLM    | DeepSeek | deepseek-v4-flash | 意图理解、提示词优化 |
-| 文生图 | Agnes AI | agnes-image-2.0-flash | 文生图、图生图、多图合成 |
-| ASR    | Qwen | qwen3-asr-flash-realtime | WebSocket 实时语音识别 + 服务端 VAD |
-| TTS    | 浏览器 / Qwen | Speech Synthesis / qwen3-tts-flash | 语音合成（可配置） |
+| 服务   | Provider      | 模型                               | 说明                                |
+| ------ | ------------- | ---------------------------------- | ----------------------------------- |
+| LLM    | DeepSeek      | deepseek-v4-flash                  | 意图理解、提示词优化                |
+| 文生图 | Agnes AI      | agnes-image-2.0-flash              | 文生图、图生图、多图合成            |
+| ASR    | Qwen          | qwen3-asr-flash-realtime           | WebSocket 实时语音识别 + 服务端 VAD |
+| TTS    | 浏览器 / Qwen | Speech Synthesis / qwen3-tts-flash | 语音合成（可配置）                  |
 
 > 💡 ASR 使用 Qwen Realtime ASR（WebSocket + 服务端 VAD），需要 DashScope API Key。TTS 默认使用浏览器原生 API，可切换为服务端 Qwen TTS。
 
@@ -40,13 +44,13 @@
 
 ### 核心依赖
 
-| 依赖       | 用途                    |
-| ---------- | ----------------------- |
-| Vue 3      | 前端框架                |
-| Vite       | 前端构建工具            |
-| Express    | 后端 Web 框架           |
-| ws         | WebSocket 服务端        |
-| OpenAI SDK | LLM/文生图 API 调用     |
+| 依赖       | 用途                |
+| ---------- | ------------------- |
+| Vue 3      | 前端框架            |
+| Vite       | 前端构建工具        |
+| Express    | 后端 Web 框架       |
+| ws         | WebSocket 服务端    |
+| OpenAI SDK | LLM/文生图 API 调用 |
 
 ### 原创功能
 
@@ -126,17 +130,17 @@ npm run dev
 
 **配置说明：**
 
-| 字段 | 说明 |
-|------|------|
-| `asr.serverConfig.apiKey` | DashScope API Key（必填） |
-| `asr.serverConfig.language` | 识别语言（`zh` 中文、`en` 英文、`ja` 日文、`ko` 韩文） |
-| `asr.wakeWord` | 唤醒词（为空则为直接识别模式，非空则持续监听等待唤醒词） |
-| `asr.stopWords` | 停止词，逗号分隔（匹配后退出命令模式，回到等待唤醒词状态） |
-| `asr.sensitivity` | 唤醒词匹配灵敏度，30-90，值越高匹配越严格（默认 60） |
-| `tts.provider` | `"browser"` 使用浏览器 TTS，`"server"` 使用服务端 TTS（Qwen） |
-| `tts.serverConfig.voice` | TTS 音色（Cherry、Serena、Ethan、Moon 等 12 种，含方言） |
-| `llm.provider` | LLM Provider（`"openai"` 或 `"anthropic"`） |
-| `imageGen.provider` | 文生图 Provider（`"agnes"`、`"openai"`、`"qwen"`、`"zhipu"`） |
+| 字段                          | 说明                                                                  |
+| ----------------------------- | --------------------------------------------------------------------- |
+| `asr.serverConfig.apiKey`   | DashScope API Key（必填）                                             |
+| `asr.serverConfig.language` | 识别语言（`zh` 中文、`en` 英文、`ja` 日文、`ko` 韩文）        |
+| `asr.wakeWord`              | 唤醒词（为空则为直接识别模式，非空则持续监听等待唤醒词）              |
+| `asr.stopWords`             | 停止词，逗号分隔（匹配后退出命令模式，回到等待唤醒词状态）            |
+| `asr.sensitivity`           | 唤醒词匹配灵敏度，30-90，值越高匹配越严格（默认 60）                  |
+| `tts.provider`              | `"browser"` 使用浏览器 TTS，`"server"` 使用服务端 TTS（Qwen）     |
+| `tts.serverConfig.voice`    | TTS 音色（Cherry、Serena、Ethan、Moon 等 12 种，含方言）              |
+| `llm.provider`              | LLM Provider（`"openai"` 或 `"anthropic"`）                       |
+| `imageGen.provider`         | 文生图 Provider（`"agnes"`、`"openai"`、`"qwen"`、`"zhipu"`） |
 
 > 💡 也可以在应用中点击右上角 ⚙ 按钮打开配置面板进行可视化配置。
 
@@ -195,45 +199,45 @@ AI-voice-painting/
 
 ## 开发进度
 
-| 模块            | 状态      | 说明                             |
-| --------------- | --------- | -------------------------------- |
-| F1: 基础框架    | ✅ 已完成 | 项目脚手架、配置管理             |
-| F2: 语音输入    | ✅ 已完成 | Qwen Realtime ASR + 服务端 VAD   |
-| F3: LLM 对话    | ✅ 已完成 | 意图理解、提示词优化             |
-| F4: SVG 绘图    | ✅ 已完成 | SVG 生成、渲染                   |
-| F5: 文生图      | ✅ 已完成 | Agnes 文生图、图生图、多图合成   |
-| F6: TTS 反馈    | ✅ 已完成 | 浏览器 TTS / Qwen TTS            |
-| F7: SSE 流式    | ✅ 已完成 | 实时状态推送                     |
-| F8: 错误处理    | ✅ 已完成 | 绘图降级、网络错误处理           |
-| F9: 实时 ASR    | ✅ 已完成 | WebSocket + 服务端 VAD           |
-| F10: 服务端 TTS | ✅ 已完成 | Qwen TTS 支持                    |
-| F11: 配置面板   | ✅ 已完成 | ConfigModal 弹窗配置             |
-| F12: 唤醒词     | ✅ 已完成 | 拼音模糊匹配 + 停止词 + 灵敏度  |
-| F13: 历史查看   | ✅ 已完成 | 绘图历史缩略图条，点击回看     |
-| F14: 命令打断   | ✅ 已完成 | TTS 朗读期间可打断，新指令覆盖旧指令 |
+| 模块            | 状态      | 说明                                  |
+| --------------- | --------- | ------------------------------------- |
+| F1: 基础框架    | ✅ 已完成 | 项目脚手架、配置管理                  |
+| F2: 语音输入    | ✅ 已完成 | Qwen Realtime ASR + 服务端 VAD        |
+| F3: LLM 对话    | ✅ 已完成 | 意图理解、提示词优化                  |
+| F4: SVG 绘图    | ✅ 已完成 | SVG 生成、渲染                        |
+| F5: 文生图      | ✅ 已完成 | Agnes 文生图、图生图、多图合成        |
+| F6: TTS 反馈    | ✅ 已完成 | 浏览器 TTS / Qwen TTS                 |
+| F7: SSE 流式    | ✅ 已完成 | 实时状态推送                          |
+| F8: 错误处理    | ✅ 已完成 | 绘图降级、网络错误处理                |
+| F9: 实时 ASR    | ✅ 已完成 | WebSocket + 服务端 VAD                |
+| F10: 服务端 TTS | ✅ 已完成 | Qwen TTS 支持                         |
+| F11: 配置面板   | ✅ 已完成 | ConfigModal 弹窗配置                  |
+| F12: 唤醒词     | ✅ 已完成 | 拼音模糊匹配 + 停止词 + 灵敏度        |
+| F13: 历史查看   | ✅ 已完成 | 绘图历史缩略图条，点击回看            |
+| F14: 命令打断   | ✅ 已完成 | TTS 朗读期间可打断，新指令覆盖旧指令  |
 | F15: TTS 音色   | ✅ 已完成 | 12 个音色下拉选择，仅 qwen3-tts-flash |
 
 ## 支持的文生图 Provider
 
-| Provider | 模型 | 说明 |
-| -------- | ---- | ---- |
-| agnes | agnes-image-2.0-flash | 推荐，支持文生图、图生图 |
-| openai | dall-e-3 | OpenAI DALL-E 3 |
-| qwen | qwen-image-2.0 | 通义千问 |
-| zhipu | cogview-3-flash | 智谱 CogView |
+| Provider | 模型                  | 说明                     |
+| -------- | --------------------- | ------------------------ |
+| agnes    | agnes-image-2.0-flash | 推荐，支持文生图、图生图 |
+| openai   | dall-e-3              | OpenAI DALL-E 3          |
+| qwen     | qwen-image-2.0        | 通义千问                 |
+| zhipu    | cogview-3-flash       | 智谱 CogView             |
 
 ### ASR
 
-| 模型 | 说明 |
-|------|------|
+| 模型                     | 说明                                            |
+| ------------------------ | ----------------------------------------------- |
 | qwen3-asr-flash-realtime | WebSocket 实时语音识别 + 服务端 VAD（唯一支持） |
 
 ### 支持的 TTS Provider
 
-| Provider | 模型 | 说明 |
-|----------|------|------|
-| browser | Speech Synthesis | 浏览器原生，无需 API Key |
-| qwen | qwen3-tts-flash | 通义语音合成，HTTP API，12 种音色 |
+| Provider | 模型             | 说明                              |
+| -------- | ---------------- | --------------------------------- |
+| browser  | Speech Synthesis | 浏览器原生，无需 API Key          |
+| qwen     | qwen3-tts-flash  | 通义语音合成，HTTP API，12 种音色 |
 
 ## 相关文档
 
