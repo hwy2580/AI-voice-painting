@@ -7,7 +7,13 @@
     <main class="app-main">
       <!-- SVG/Image Canvas -->
       <section class="canvas-section">
-        <CanvasView :svgContent="svgContent" :imageUrl="imageUrl" />
+        <CanvasView
+          :svgContent="currentSvg"
+          :imageUrl="currentImage"
+          :history="history"
+          :historyIndex="historyIndex"
+          @select-history="viewHistoryItem"
+        />
       </section>
 
       <!-- Chat Log -->
@@ -62,6 +68,32 @@ const textInput = ref('');
 const showConfig = ref(false);
 const appConfig = ref(null);
 const asrMode = ref('idle'); // 'idle' | 'waiting' | 'listening' | 'processing'
+
+// --- History ---
+const history = ref([]); // { id, type: 'svg'|'image', content?, url?, prompt, time }
+const historyIndex = ref(-1);
+
+const currentSvg = computed(() => {
+  if (historyIndex.value >= 0 && history.value[historyIndex.value]) {
+    const item = history.value[historyIndex.value];
+    return item.type === 'svg' ? item.content : '';
+  }
+  return svgContent.value;
+});
+
+const currentImage = computed(() => {
+  if (historyIndex.value >= 0 && history.value[historyIndex.value]) {
+    const item = history.value[historyIndex.value];
+    return item.type === 'image' ? item.url : '';
+  }
+  return imageUrl.value;
+});
+
+function viewHistoryItem(index) {
+  if (index >= 0 && index < history.value.length) {
+    historyIndex.value = index;
+  }
+}
 
 // --- TTS & ASR ---
 let tts = new TTSPlayer();
@@ -340,6 +372,8 @@ async function executeDrawing(method, prompt, image = null) {
       if (result.url) {
         imageUrl.value = result.url;
         svgContent.value = ''; // Clear SVG when showing image
+        history.value.push({ id: Date.now(), type: 'image', url: result.url, prompt, time: new Date().toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' }) });
+        historyIndex.value = history.value.length - 1;
         addMessage('system', image ? '图片修改完成！' : '图片生成完成！');
       }
     } else {
@@ -349,6 +383,8 @@ async function executeDrawing(method, prompt, image = null) {
       if (result.content) {
         svgContent.value = result.content;
         imageUrl.value = ''; // Clear image when showing SVG
+        history.value.push({ id: Date.now(), type: 'svg', content: result.content, prompt, time: new Date().toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' }) });
+        historyIndex.value = history.value.length - 1;
         addMessage('system', 'SVG 绘图完成！');
       }
     }
@@ -364,6 +400,8 @@ async function executeDrawing(method, prompt, image = null) {
         if (result.content) {
           svgContent.value = result.content;
           imageUrl.value = '';
+          history.value.push({ id: Date.now(), type: 'svg', content: result.content, prompt, time: new Date().toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' }) });
+          historyIndex.value = history.value.length - 1;
           addMessage('system', '已用 SVG 方式完成绘图');
           return;
         }
@@ -395,9 +433,13 @@ onMounted(async () => {
       if (data.svg) {
         svgContent.value = data.svg;
         imageUrl.value = '';
+        history.value.push({ id: Date.now(), type: 'svg', content: data.svg, prompt: '', time: new Date().toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' }) });
+        historyIndex.value = history.value.length - 1;
       } else if (data.url) {
         imageUrl.value = data.url;
         svgContent.value = '';
+        history.value.push({ id: Date.now(), type: 'image', url: data.url, prompt: '', time: new Date().toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' }) });
+        historyIndex.value = history.value.length - 1;
       }
     },
     onChat: (data) => {
