@@ -1,13 +1,8 @@
 const { getTTSConfig } = require('../config');
 
 const providers = {
-  openai: require('./openai'),
+  qwen: require('./qwen'),
 };
-
-// 可选加载 qwen provider（可能尚未实现）
-try {
-  providers.qwen = require('./qwen');
-} catch (e) { /* qwen provider not yet available */ }
 
 async function synthesize(text) {
   const config = getTTSConfig();

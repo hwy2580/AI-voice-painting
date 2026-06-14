@@ -1,13 +1,8 @@
 const { getASRConfig } = require('../config');
 
 const providers = {
-  openai: require('./openai'),
+  qwen: require('./qwen'),
 };
-
-// 可选加载 qwen provider（可能尚未实现）
-try {
-  providers.qwen = require('./qwen');
-} catch (e) { /* qwen provider not yet available */ }
 
 async function transcribe(audioBuffer) {
   const config = getASRConfig();
@@ -16,7 +11,7 @@ async function transcribe(audioBuffer) {
     throw new Error('ASR API Key 未配置，请在 config.json 中设置 asr.serverConfig.apiKey');
   }
 
-  const providerName = config.provider || 'openai';
+  const providerName = config.provider || 'qwen';
   const provider = providers[providerName];
 
   if (!provider) {

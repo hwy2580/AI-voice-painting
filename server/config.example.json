@@ -2,17 +2,15 @@
   "asr": {
     "provider": "browser",
     "serverConfig": {
-      "provider": "openai",
       "apiKey": "",
       "baseUrl": "",
-      "model": "whisper-1",
+      "model": "qwen3-asr-flash-realtime",
       "language": "zh-CN"
     }
   },
   "tts": {
     "provider": "browser",
     "serverConfig": {
-      "provider": "qwen",
       "apiKey": "",
       "baseUrl": "",
       "model": "cosyvoice-v3-plus",

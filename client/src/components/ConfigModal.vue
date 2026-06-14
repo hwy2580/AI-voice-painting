@@ -21,28 +21,20 @@
 
           <template v-if="config.asr.provider === 'server'">
             <div class="form-group">
-              <label>Server Provider</label>
-              <select v-model="config.asr.serverConfig.provider">
-                <option value="openai">OpenAI Whisper</option>
-                <option value="qwen">Qwen</option>
-              </select>
-            </div>
-            <div class="form-group">
               <label>API Key</label>
               <input type="password" v-model="config.asr.serverConfig.apiKey" placeholder="sk-..." />
             </div>
             <div class="form-group">
               <label>Base URL (可选)</label>
-              <input type="text" v-model="config.asr.serverConfig.baseUrl" placeholder="默认使用 provider 官方地址" />
+              <input type="text" v-model="config.asr.serverConfig.baseUrl" placeholder="默认使用 dashscope.aliyuncs.com" />
             </div>
             <div class="form-group">
               <label>Model</label>
-              <select v-if="config.asr.serverConfig.provider === 'qwen'" v-model="config.asr.serverConfig.model">
+              <select v-model="config.asr.serverConfig.model">
                 <option value="qwen3-asr-flash-realtime">qwen3-asr-flash-realtime（多语言实时转录）</option>
                 <option value="fun-asr-realtime">fun-asr-realtime（实时转录，支持热词）</option>
                 <option value="fun-asr">fun-asr（批量转录，支持说话人分离）</option>
               </select>
-              <input v-else type="text" v-model="config.asr.serverConfig.model" placeholder="whisper-1" />
             </div>
           </template>
         </section>
@@ -60,26 +52,20 @@
 
           <template v-if="config.tts.provider === 'server'">
             <div class="form-group">
-              <label>Server Provider</label>
-              <select v-model="config.tts.serverConfig.provider">
-                <option value="qwen">Qwen</option>
-                <option value="openai">OpenAI</option>
-              </select>
-            </div>
-            <div class="form-group">
               <label>API Key</label>
               <input type="password" v-model="config.tts.serverConfig.apiKey" placeholder="sk-..." />
             </div>
             <div class="form-group">
               <label>Base URL (可选)</label>
-              <input type="text" v-model="config.tts.serverConfig.baseUrl" placeholder="默认使用 provider 官方地址" />
+              <input type="text" v-model="config.tts.serverConfig.baseUrl" placeholder="默认使用 dashscope.aliyuncs.com" />
             </div>
             <div class="form-group">
               <label>Model</label>
-              <select v-if="config.tts.serverConfig.provider === 'qwen'" v-model="config.tts.serverConfig.model">
+              <select v-model="config.tts.serverConfig.model">
                 <option value="cosyvoice-v3-plus">cosyvoice-v3-plus（高品质，丰富音色库）</option>
                 <option value="qwen3-tts-instruct-flash">qwen3-tts-instruct-flash（指令控制语速、情感）</option>
               </select>
+            </div>
               <input v-else type="text" v-model="config.tts.serverConfig.model" placeholder="tts-1" />
             </div>
             <div class="form-group">
@@ -179,17 +165,15 @@ const defaultConfig = {
   asr: {
     provider: 'browser',
     serverConfig: {
-      provider: 'openai',
       apiKey: '',
       baseUrl: '',
-      model: 'whisper-1',
+      model: 'qwen3-asr-flash-realtime',
       language: 'zh-CN',
     },
   },
   tts: {
     provider: 'browser',
     serverConfig: {
-      provider: 'qwen',
       apiKey: '',
       baseUrl: '',
       model: 'cosyvoice-v3-plus',

@@ -25,8 +25,8 @@
 | ------ | -------- | ---- | ---- |
 | LLM    | DeepSeek | deepseek-v4-flash | 意图理解、提示词优化 |
 | 文生图 | Agnes AI | agnes-image-2.0-flash | 文生图、图生图、多图合成 |
-| ASR    | 浏览器 / OpenAI / Qwen | Web Speech API / whisper-1 / qwen3-asr-flash-realtime | 语音识别（可配置） |
-| TTS    | 浏览器 / Qwen / OpenAI | Speech Synthesis / cosyvoice-v3-plus / tts-1 | 语音合成（可配置） |
+| ASR    | 浏览器 / Qwen | Web Speech API / qwen3-asr-flash-realtime | 语音识别（可配置） |
+| TTS    | 浏览器 / Qwen | Speech Synthesis / cosyvoice-v3-plus | 语音合成（可配置） |
 
 > 💡 ASR/TTS 默认使用浏览器原生 API（免费，无需 API Key）。如需更好的效果，可在配置面板中切换为服务端 Provider。
 
@@ -82,18 +82,16 @@ npm run dev
   "asr": {
     "provider": "browser",
     "serverConfig": {
-      "provider": "openai",
-      "apiKey": "your-api-key",
+      "apiKey": "your-dashscope-api-key",
       "baseUrl": "",
-      "model": "whisper-1",
+      "model": "qwen3-asr-flash-realtime",
       "language": "zh-CN"
     }
   },
   "tts": {
     "provider": "browser",
     "serverConfig": {
-      "provider": "qwen",
-      "apiKey": "your-api-key",
+      "apiKey": "your-dashscope-api-key",
       "baseUrl": "",
       "model": "cosyvoice-v3-plus",
       "voice": "longxiaochun"
@@ -118,10 +116,10 @@ npm run dev
 
 | 字段 | 说明 |
 |------|------|
-| `asr.provider` | `"browser"` 使用浏览器 ASR，`"server"` 使用服务端 ASR |
-| `asr.serverConfig.provider` | 服务端 ASR 的 Provider（`"openai"` 或 `"qwen"`） |
-| `tts.provider` | `"browser"` 使用浏览器 TTS，`"server"` 使用服务端 TTS |
-| `tts.serverConfig.provider` | 服务端 TTS 的 Provider（`"qwen"` 或 `"openai"`） |
+| `asr.provider` | `"browser"` 使用浏览器 ASR，`"server"` 使用服务端 ASR（Qwen） |
+| `asr.serverConfig.model` | ASR 模型（`qwen3-asr-flash-realtime`、`fun-asr-realtime`、`fun-asr`） |
+| `tts.provider` | `"browser"` 使用浏览器 TTS，`"server"` 使用服务端 TTS（Qwen） |
+| `tts.serverConfig.model` | TTS 模型（`cosyvoice-v3-plus`、`qwen3-tts-instruct-flash`） |
 | `llm.provider` | LLM Provider（`"openai"` 或 `"anthropic"`） |
 | `imageGen.provider` | 文生图 Provider（`"agnes"`、`"openai"`、`"qwen"`、`"zhipu"`） |
 
@@ -201,7 +199,6 @@ AI-voice-painting/
 | Provider | 模型 | 说明 |
 |----------|------|------|
 | browser | Web Speech API | 浏览器原生，无需 API Key |
-| openai | whisper-1 | OpenAI Whisper，多语言支持 |
 | qwen | qwen3-asr-flash-realtime | 通义听悟，多语言实时转录 |
 | qwen | fun-asr-realtime | 通义听悟，实时转录，支持热词 |
 | qwen | fun-asr | 通义听悟，批量转录，支持说话人分离 |
@@ -213,7 +210,6 @@ AI-voice-painting/
 | browser | Speech Synthesis | 浏览器原生，无需 API Key |
 | qwen | cosyvoice-v3-plus | 通义语音合成，高品质，丰富音色库 |
 | qwen | qwen3-tts-instruct-flash | 通义语音合成，指令控制语速、情感 |
-| openai | tts-1 | OpenAI TTS，音质好 |
 
 ## 相关文档
 
