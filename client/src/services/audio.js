@@ -493,8 +493,13 @@ export class RealtimeASR {
     if (!this.isRunning) return;
     this.isRunning = false;
 
-    if (this.ws && this.ws.readyState === WebSocket.OPEN) {
-      this.ws.send(JSON.stringify({ type: 'finish' }));
+    if (this.ws) {
+      if (this.ws.readyState === WebSocket.OPEN) {
+        this.ws.send(JSON.stringify({ type: 'finish' }));
+      }
+      // 关闭 WebSocket 触发 onClose 回调
+      this.ws.close();
+      this.ws = null;
     }
 
     this._cleanup();
