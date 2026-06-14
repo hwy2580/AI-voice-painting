@@ -242,7 +242,7 @@ function handleTextInput() {
   }
 }
 
-// --- Main flow: voice input -> chat -> draw -> TTS ---
+// --- Main flow: voice input -> chat -> TTS -> draw -> TTS ---
 async function handleVoiceInput(userText) {
   if (!userText || !userText.trim()) return;
 
@@ -259,18 +259,34 @@ async function handleVoiceInput(userText) {
     addMessage('system', replyText);
     conversation.value.push({ role: 'assistant', content: replyText });
 
-    // Step 2: Generate drawing based on chat result
+    // Step 2: TTS - 立即朗读回复（绘图前）
+    if (chatResult.type === 'draw_intent' || chatResult.type === 'modify') {
+      try {
+        await tts.speak(replyText);
+      } catch (ttsErr) {
+        console.warn('TTS 播放失败:', ttsErr);
+      }
+    }
+
+    // Step 3: Generate drawing based on chat result
     if (chatResult.type === 'draw_intent' || chatResult.type === 'modify') {
       // 如果是修改类型且当前有图片，使用图生图
       const currentImage = chatResult.type === 'modify' ? imageUrl.value : null;
       await executeDrawing(chatResult.method || 'svg', chatResult.prompt || userText.trim(), currentImage);
-    }
 
-    // Step 3: TTS feedback
-    try {
-      await tts.speak(replyText);
-    } catch (ttsErr) {
-      console.warn('TTS 播放失败:', ttsErr);
+      // Step 4: TTS - 绘图完成后提示
+      try {
+        await tts.speak('绘图完成');
+      } catch (ttsErr) {
+        console.warn('TTS 播放失败:', ttsErr);
+      }
+    } else {
+      // 非绘图类型的回复，直接朗读
+      try {
+        await tts.speak(replyText);
+      } catch (ttsErr) {
+        console.warn('TTS 播放失败:', ttsErr);
+      }
     }
   } catch (err) {
     removeLastMessage('thinking');
