@@ -69,6 +69,10 @@ const showConfig = ref(false);
 const appConfig = ref(null);
 const asrMode = ref('idle'); // 'idle' | 'waiting' | 'listening' | 'processing'
 
+// --- Command interruption ---
+let commandSeqId = 0;   // 每次 handleVoiceInput 递增，旧命令检测到不匹配就停止
+let drawSeqId = 0;      // 每次 executeDrawing 递增，过期结果丢弃
+
 // --- History ---
 const history = ref([]); // { id, type: 'svg'|'image', content?, url?, prompt, time }
 const historyIndex = ref(-1);
@@ -218,9 +222,9 @@ async function toggleServerASR() {
           if (text && text.trim()) {
             asrMode.value = 'processing';
             removeLastMessage('system');
-            await handleVoiceInput(text);
-            // 命令处理完成，回到等待模式（检查 ASR 是否仍在运行）
-            if (isRecording && realtimeASR && realtimeASR.isRunning) {
+            const completed = await handleVoiceInput(text);
+            // 只有正常完成（未被打断）才回到等待模式
+            if (completed && isRecording && realtimeASR && realtimeASR.isRunning) {
               asrMode.value = 'waiting';
               addMessage('system', `🎤 等待"${wakeWord.value}"...`);
             }
@@ -302,7 +306,11 @@ function handleTextInput() {
 
 // --- Main flow: voice input -> chat -> TTS -> draw -> TTS ---
 async function handleVoiceInput(userText) {
-  if (!userText || !userText.trim()) return;
+  if (!userText || !userText.trim()) return false;
+
+  // 新指令到来，中断上一次的 TTS 和绘图
+  tts.stop();
+  const myCmdId = ++commandSeqId;
 
   addMessage('user', userText.trim());
   conversation.value.push({ role: 'user', content: userText.trim() });
@@ -312,25 +320,33 @@ async function handleVoiceInput(userText) {
     addMessage('thinking', '正在思考...');
     const chatResult = await sendChat(userText.trim(), conversation.value);
 
+    // 检查是否被新指令打断
+    if (myCmdId !== commandSeqId) return false;
+
     removeLastMessage('thinking');
     const replyText = chatResult.response || chatResult.reply || chatResult.text || '收到';
     addMessage('system', replyText);
     conversation.value.push({ role: 'assistant', content: replyText });
 
-    // Step 2: TTS - 立即朗读回复（绘图前）
+    // Step 2: TTS - 立即朗读回复（绘图前，可被打断）
     if (chatResult.type === 'draw_intent' || chatResult.type === 'modify') {
       try {
         await tts.speak(replyText);
       } catch (ttsErr) {
         console.warn('TTS 播放失败:', ttsErr);
       }
+
+      // TTS 期间可能被新指令打断
+      if (myCmdId !== commandSeqId) return false;
     }
 
     // Step 3: Generate drawing based on chat result
     if (chatResult.type === 'draw_intent' || chatResult.type === 'modify') {
-      // 如果是修改类型且当前有图片，使用图生图
       const currentImage = chatResult.type === 'modify' ? imageUrl.value : null;
-      await executeDrawing(chatResult.method || 'svg', chatResult.prompt || userText.trim(), currentImage);
+      await executeDrawing(chatResult.method || 'svg', chatResult.prompt || userText.trim(), currentImage, myCmdId);
+
+      // 检查是否被打断
+      if (myCmdId !== commandSeqId) return false;
 
       // Step 4: TTS - 绘图完成后提示
       try {
@@ -346,7 +362,9 @@ async function handleVoiceInput(userText) {
         console.warn('TTS 播放失败:', ttsErr);
       }
     }
+    return true;
   } catch (err) {
+    if (myCmdId !== commandSeqId) return false;
     removeLastMessage('thinking');
     addMessage('error', '请求失败: ' + err.message);
     console.error('Flow error:', err);
@@ -354,20 +372,26 @@ async function handleVoiceInput(userText) {
     // 网络错误自动重试
     if (err.message.includes('网络') || err.message.includes('fetch')) {
       addMessage('system', '网络不稳定，3秒后自动重试...');
-      setTimeout(() => handleVoiceInput(userText), 3000);
+      setTimeout(() => { if (myCmdId === commandSeqId) handleVoiceInput(userText); }, 3000);
     }
+    return false;
   }
 }
 
 // --- Execute drawing with fallback ---
-async function executeDrawing(method, prompt, image = null) {
+async function executeDrawing(method, prompt, image = null, cmdId = 0) {
+  const myDrawId = ++drawSeqId;
   addMessage('thinking', '正在生成绘图...');
 
   try {
     if (method === 'image') {
       // Try image generation first (supports both text-to-image and image-to-image)
       const result = await drawImage(prompt, image);
+
+      // 检查是否被新指令覆盖
+      if (myDrawId !== drawSeqId || cmdId !== commandSeqId) return;
       removeLastMessage('thinking');
+
       if (result.url) {
         imageUrl.value = result.url;
         svgContent.value = ''; // Clear SVG when showing image
@@ -378,7 +402,10 @@ async function executeDrawing(method, prompt, image = null) {
     } else {
       // SVG generation
       const result = await drawSVG(prompt);
+
+      if (myDrawId !== drawSeqId || cmdId !== commandSeqId) return;
       removeLastMessage('thinking');
+
       if (result.content) {
         svgContent.value = result.content;
         imageUrl.value = ''; // Clear image when showing SVG
@@ -388,6 +415,7 @@ async function executeDrawing(method, prompt, image = null) {
       }
     }
   } catch (err) {
+    if (myDrawId !== drawSeqId || cmdId !== commandSeqId) return;
     removeLastMessage('thinking');
     console.error('绘图失败:', err);
 
@@ -396,6 +424,7 @@ async function executeDrawing(method, prompt, image = null) {
       addMessage('system', '图片生成遇到问题，尝试用 SVG 方式绘制...');
       try {
         const result = await drawSVG(prompt);
+        if (myDrawId !== drawSeqId || cmdId !== commandSeqId) return;
         if (result.content) {
           svgContent.value = result.content;
           imageUrl.value = '';
