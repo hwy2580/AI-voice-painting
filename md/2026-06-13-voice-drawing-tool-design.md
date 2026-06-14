@@ -488,3 +488,8 @@ voice-draw/
   - 完善错误处理策略（5 种场景）
   - 调整开发方式为功能驱动迭代
   - 补充 LLM 提示词设计
+- 2026-06-13：迭代 3 设计
+  - ASR 支持多 Provider（OpenAI Whisper、Qwen）
+  - TTS 支持多 Provider（Qwen、OpenAI）
+  - 新增配置面板（Web Modal + 语音控制）
+  - 新增 /api/asr、/api/tts、/api/config 端点
