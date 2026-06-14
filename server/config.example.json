@@ -1,15 +1,40 @@
 {
+  "asr": {
+    "provider": "browser",
+    "serverConfig": {
+      "provider": "openai",
+      "apiKey": "",
+      "baseUrl": "",
+      "model": "whisper-1",
+      "language": "zh-CN"
+    }
+  },
+  "tts": {
+    "provider": "browser",
+    "serverConfig": {
+      "provider": "qwen",
+      "apiKey": "",
+      "baseUrl": "",
+      "model": "qwen-turbo-latest",
+      "voice": "Chelsie"
+    }
+  },
   "llm": {
     "provider": "openai",
-    "apiKey": "your-api-key-here",
-    "baseUrl": "https://api.openai.com/v1",
-    "model": "gpt-4o"
+    "apiKey": "your-openai-api-key",
+    "baseUrl": "",
+    "model": "gpt-4o",
+    "anthropicApiKey": "",
+    "anthropicModel": "claude-sonnet-4-20250514"
   },
   "imageGen": {
     "provider": "agnes",
-    "apiKey": "",
+    "apiKey": "your-agnes-api-key",
     "baseUrl": "https://apihub.agnes-ai.com/v1",
-    "model": "agnes-image-2.0-flash",
-    "size": "1024x1024"
+    "model": "agnes-image-2.0-flash"
+  },
+  "interaction": {
+    "confirmMode": "always",
+    "autoConfirmAfterFirst": false
   }
 }
