@@ -21,14 +21,14 @@
 
 ## 使用的 AI 服务
 
-| 服务   | Provider                | 模型                  | 说明                           |
-| ------ | ----------------------- | --------------------- | ------------------------------ |
-| LLM    | DeepSeek                | deepseek-v4-flash     | 意图理解、提示词优化           |
-| 文生图 | Agnes AI                | agnes-image-2.0-flash | 文生图、图生图、多图合成       |
-| ASR    | 浏览器 Web Speech API   | —                    | 语音识别（免费，无需 API Key） |
-| TTS    | 浏览器 Speech Synthesis | —                    | 语音合成（免费，无需 API Key） |
+| 服务   | Provider | 模型 | 说明 |
+| ------ | -------- | ---- | ---- |
+| LLM    | DeepSeek | deepseek-v4-flash | 意图理解、提示词优化 |
+| 文生图 | Agnes AI | agnes-image-2.0-flash | 文生图、图生图、多图合成 |
+| ASR    | 浏览器 / OpenAI / Qwen | Web Speech API / whisper-1 / qwen-audio-turbo | 语音识别（可配置） |
+| TTS    | 浏览器 / Qwen / OpenAI | Speech Synthesis / qwen-turbo-latest / tts-1 | 语音合成（可配置） |
 
-> 💡 文生图模型 `agnes-image-2.0-flash` 支持文生图、图生图和多图合成，当前免费使用。
+> 💡 ASR/TTS 默认使用浏览器原生 API（免费，无需 API Key）。如需更好的效果，可在配置面板中切换为服务端 Provider。
 
 ## 依赖说明
 
@@ -79,6 +79,26 @@ npm run dev
 
 ```json
 {
+  "asr": {
+    "provider": "browser",
+    "serverConfig": {
+      "provider": "openai",
+      "apiKey": "your-api-key",
+      "baseUrl": "",
+      "model": "whisper-1",
+      "language": "zh-CN"
+    }
+  },
+  "tts": {
+    "provider": "browser",
+    "serverConfig": {
+      "provider": "qwen",
+      "apiKey": "your-api-key",
+      "baseUrl": "",
+      "model": "qwen-turbo-latest",
+      "voice": "Chelsie"
+    }
+  },
   "llm": {
     "provider": "openai",
     "apiKey": "your-deepseek-api-key",
@@ -89,11 +109,23 @@ npm run dev
     "provider": "agnes",
     "apiKey": "your-agnes-api-key",
     "baseUrl": "https://apihub.agnes-ai.com/v1",
-    "model": "agnes-image-2.0-flash",
-    "size": "1024x1024"
+    "model": "agnes-image-2.0-flash"
   }
 }
 ```
+
+**配置说明：**
+
+| 字段 | 说明 |
+|------|------|
+| `asr.provider` | `"browser"` 使用浏览器 ASR，`"server"` 使用服务端 ASR |
+| `asr.serverConfig.provider` | 服务端 ASR 的 Provider（`"openai"` 或 `"qwen"`） |
+| `tts.provider` | `"browser"` 使用浏览器 TTS，`"server"` 使用服务端 TTS |
+| `tts.serverConfig.provider` | 服务端 TTS 的 Provider（`"qwen"` 或 `"openai"`） |
+| `llm.provider` | LLM Provider（`"openai"` 或 `"anthropic"`） |
+| `imageGen.provider` | 文生图 Provider（`"agnes"`、`"openai"`、`"qwen"`、`"zhipu"`） |
+
+> 💡 也可以在应用中点击右上角 ⚙ 按钮打开配置面板进行可视化配置。
 
 > ⚠️ 请勿将包含 API Key 的 server/config.json 提交到仓库
 
@@ -108,6 +140,7 @@ npm run dev
 5. 如需修改，继续说：
    - 「把背景换成草坪」
    - 「把猫改成黑色」
+6. 点击右上角 ⚙ 按钮可打开配置面板，切换 ASR/TTS/LLM/文生图 Provider
 
 ## 项目结构
 
@@ -115,12 +148,23 @@ npm run dev
 AI-voice-painting/
 ├── server/              # 后端代码
 │   ├── routes/          # API 路由
+│   │   ├── chat.js      # /api/chat LLM 交互
+│   │   ├── draw.js      # /api/draw SVG/文生图
+│   │   ├── asr.js       # /api/asr 语音转文字
+│   │   ├── tts.js       # /api/tts 文字转语音
+│   │   ├── stream.js    # /api/stream SSE 流式
+│   │   └── config.js    # /api/config 配置管理
 │   ├── services/        # 业务逻辑
+│   │   ├── llm.js       # LLM 调用封装
+│   │   ├── svg-gen.js   # SVG 代码生成
+│   │   ├── image-gen.js # 文生图 API 调用
+│   │   ├── asr/         # ASR Provider（OpenAI、Qwen）
+│   │   └── tts/         # TTS Provider（OpenAI、Qwen）
 │   └── config.json      # 配置文件（不提交）
 ├── client/              # 前端代码
 │   ├── src/
-│   │   ├── components/  # Vue 组件
-│   │   └── services/    # 前端服务
+│   │   ├── components/  # Vue 组件（含 ConfigModal）
+│   │   └── services/    # 前端服务（api.js、audio.js）
 │   └── package.json
 ├── md/                  # 设计文档（不提交）
 ├── package.json         # 根 package.json
@@ -139,19 +183,18 @@ AI-voice-painting/
 | F6: TTS 反馈    | ✅ 已完成 | 浏览器 TTS                       |
 | F7: SSE 流式    | ✅ 已完成 | 实时状态推送                     |
 | F8: 错误处理    | ✅ 已完成 | ASR 重试、绘图降级、网络错误处理 |
-| F9: 服务端 ASR  | ⏳ 待开始 | Whisper 集成                     |
-| F10: 服务端 TTS | ⏳ 待开始 | OpenAI TTS 集成                  |
-| F11: 配置面板   | ⏳ 待开始 | 语音配置界面                     |
+| F9: 服务端 ASR  | ✅ 已完成 | 多 Provider 支持（OpenAI、Qwen） |
+| F10: 服务端 TTS | ✅ 已完成 | 多 Provider 支持（Qwen、OpenAI） |
+| F11: 配置面板   | ✅ 已完成 | Web 配置面板 + 语音控制          |
 
 ## 支持的文生图 Provider
 
-| Provider | 模型                  | 说明                     |
-| -------- | --------------------- | ------------------------ |
-| agnes    | agnes-image-2.0-flash | 推荐，支持文生图、图生图 |
-| openai   | dall-e-3              | OpenAI DALL-E 3          |
-| qwen     | qwen-image-2.0        | 通义千问                 |
-| zhipu    | cogview-3-flash       | 智谱 CogView             |
-| baidu    | wenxin-yige           | 文心一格                 |
+| Provider | 模型 | 说明 |
+| -------- | ---- | ---- |
+| agnes | agnes-image-2.0-flash | 推荐，支持文生图、图生图 |
+| openai | dall-e-3 | OpenAI DALL-E 3 |
+| qwen | qwen-image-2.0 | 通义千问 |
+| zhipu | cogview-3-flash | 智谱 CogView |
 
 ### 支持的 ASR Provider
 
