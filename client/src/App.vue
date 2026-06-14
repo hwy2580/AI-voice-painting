@@ -218,7 +218,6 @@ async function toggleServerASR() {
           if (text && text.trim()) {
             asrMode.value = 'processing';
             removeLastMessage('system');
-            addMessage('system', `📝 ${text}`);
             await handleVoiceInput(text);
             // 命令处理完成，回到等待模式（检查 ASR 是否仍在运行）
             if (isRecording && realtimeASR && realtimeASR.isRunning) {
