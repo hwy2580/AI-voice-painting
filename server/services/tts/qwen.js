@@ -13,8 +13,8 @@ async function synthesize(text, config) {
   });
 
   const response = await client.audio.speech.create({
-    model: config.model || 'qwen-turbo-latest',
-    voice: config.voice || 'Chelsie',
+    model: config.model || 'cosyvoice-v3-plus',
+    voice: config.voice || 'longxiaochun',
     input: text,
     response_format: 'mp3',
   });

@@ -37,7 +37,12 @@
             </div>
             <div class="form-group">
               <label>Model</label>
-              <input type="text" v-model="config.asr.serverConfig.model" placeholder="whisper-1" />
+              <select v-if="config.asr.serverConfig.provider === 'qwen'" v-model="config.asr.serverConfig.model">
+                <option value="qwen3-asr-flash-realtime">qwen3-asr-flash-realtime（多语言实时转录）</option>
+                <option value="fun-asr-realtime">fun-asr-realtime（实时转录，支持热词）</option>
+                <option value="fun-asr">fun-asr（批量转录，支持说话人分离）</option>
+              </select>
+              <input v-else type="text" v-model="config.asr.serverConfig.model" placeholder="whisper-1" />
             </div>
           </template>
         </section>
@@ -70,8 +75,16 @@
               <input type="text" v-model="config.tts.serverConfig.baseUrl" placeholder="默认使用 provider 官方地址" />
             </div>
             <div class="form-group">
+              <label>Model</label>
+              <select v-if="config.tts.serverConfig.provider === 'qwen'" v-model="config.tts.serverConfig.model">
+                <option value="cosyvoice-v3-plus">cosyvoice-v3-plus（高品质，丰富音色库）</option>
+                <option value="qwen3-tts-instruct-flash">qwen3-tts-instruct-flash（指令控制语速、情感）</option>
+              </select>
+              <input v-else type="text" v-model="config.tts.serverConfig.model" placeholder="tts-1" />
+            </div>
+            <div class="form-group">
               <label>Voice</label>
-              <input type="text" v-model="config.tts.serverConfig.voice" placeholder="Chelsie" />
+              <input type="text" v-model="config.tts.serverConfig.voice" placeholder="longxiaochun" />
             </div>
           </template>
         </section>
@@ -179,8 +192,8 @@ const defaultConfig = {
       provider: 'qwen',
       apiKey: '',
       baseUrl: '',
-      model: 'qwen-turbo-latest',
-      voice: 'Chelsie',
+      model: 'cosyvoice-v3-plus',
+      voice: 'longxiaochun',
     },
   },
   llm: {

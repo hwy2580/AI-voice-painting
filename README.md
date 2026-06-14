@@ -25,8 +25,8 @@
 | ------ | -------- | ---- | ---- |
 | LLM    | DeepSeek | deepseek-v4-flash | 意图理解、提示词优化 |
 | 文生图 | Agnes AI | agnes-image-2.0-flash | 文生图、图生图、多图合成 |
-| ASR    | 浏览器 / OpenAI / Qwen | Web Speech API / whisper-1 / qwen-audio-turbo | 语音识别（可配置） |
-| TTS    | 浏览器 / Qwen / OpenAI | Speech Synthesis / qwen-turbo-latest / tts-1 | 语音合成（可配置） |
+| ASR    | 浏览器 / OpenAI / Qwen | Web Speech API / whisper-1 / qwen3-asr-flash-realtime | 语音识别（可配置） |
+| TTS    | 浏览器 / Qwen / OpenAI | Speech Synthesis / cosyvoice-v3-plus / tts-1 | 语音合成（可配置） |
 
 > 💡 ASR/TTS 默认使用浏览器原生 API（免费，无需 API Key）。如需更好的效果，可在配置面板中切换为服务端 Provider。
 
@@ -95,8 +95,8 @@ npm run dev
       "provider": "qwen",
       "apiKey": "your-api-key",
       "baseUrl": "",
-      "model": "qwen-turbo-latest",
-      "voice": "Chelsie"
+      "model": "cosyvoice-v3-plus",
+      "voice": "longxiaochun"
     }
   },
   "llm": {
@@ -202,14 +202,17 @@ AI-voice-painting/
 |----------|------|------|
 | browser | Web Speech API | 浏览器原生，无需 API Key |
 | openai | whisper-1 | OpenAI Whisper，多语言支持 |
-| qwen | qwen-audio-turbo | 通义千问 ASR，国内低延迟 |
+| qwen | qwen3-asr-flash-realtime | 通义听悟，多语言实时转录 |
+| qwen | fun-asr-realtime | 通义听悟，实时转录，支持热词 |
+| qwen | fun-asr | 通义听悟，批量转录，支持说话人分离 |
 
 ### 支持的 TTS Provider
 
 | Provider | 模型 | 说明 |
 |----------|------|------|
 | browser | Speech Synthesis | 浏览器原生，无需 API Key |
-| qwen | qwen-turbo-latest | 通义千问 TTS，优先推荐 |
+| qwen | cosyvoice-v3-plus | 通义语音合成，高品质，丰富音色库 |
+| qwen | qwen3-tts-instruct-flash | 通义语音合成，指令控制语速、情感 |
 | openai | tts-1 | OpenAI TTS，音质好 |
 
 ## 相关文档

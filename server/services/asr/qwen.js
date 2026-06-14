@@ -23,7 +23,7 @@ async function transcribe(audioBuffer, config) {
   try {
     const response = await client.audio.transcriptions.create({
       file: fs.createReadStream(tmpFile),
-      model: config.model || 'qwen-audio-turbo',
+      model: config.model || 'qwen3-asr-flash-realtime',
       language: config.language || 'zh',
     });
 

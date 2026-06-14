@@ -15,8 +15,8 @@
       "provider": "qwen",
       "apiKey": "",
       "baseUrl": "",
-      "model": "qwen-turbo-latest",
-      "voice": "Chelsie"
+      "model": "cosyvoice-v3-plus",
+      "voice": "longxiaochun"
     }
   },
   "llm": {
