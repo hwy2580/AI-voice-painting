@@ -25,9 +25,12 @@
           placeholder="输入文字或点击麦克风说话..."
           class="text-input"
         />
-        <button class="voice-btn" :class="{ listening: isRecording }" @click="toggleListening">
-          🎤
+        <button class="voice-btn" :class="voiceBtnClass" @click="toggleListening">
+          {{ voiceBtnIcon }}
         </button>
+      </div>
+      <div v-if="isRecording && isWakeWordMode" class="voice-status">
+        {{ voiceStatusText }}
       </div>
     </footer>
 
@@ -42,7 +45,7 @@
 </template>
 
 <script setup>
-import { ref, reactive, onMounted, onUnmounted } from 'vue';
+import { ref, reactive, computed, onMounted, onUnmounted } from 'vue';
 import ChatLog from './components/ChatLog.vue';
 import CanvasView from './components/CanvasView.vue';
 import { sendChat, drawSVG, drawImage, connectSSE, fetchConfig } from './services/api.js';
@@ -58,9 +61,41 @@ const conversation = ref([]);
 const textInput = ref('');
 const showConfig = ref(false);
 const appConfig = ref(null);
+const asrMode = ref('idle'); // 'idle' | 'waiting' | 'listening' | 'processing'
 
 // --- TTS & ASR ---
 let tts = new TTSPlayer();
+
+// 唤醒词模式相关
+const isWakeWordMode = computed(() => !!appConfig.value?.asr?.serverConfig?.wakeWord);
+const wakeWord = computed(() => appConfig.value?.asr?.serverConfig?.wakeWord || '');
+const stopWords = computed(() => {
+  const config = appConfig.value?.asr?.serverConfig?.stopWords;
+  if (Array.isArray(config)) return config;
+  if (typeof config === 'string') return config.split(',').map(s => s.trim()).filter(Boolean);
+  return ['停止', '退出', '关闭'];
+});
+
+const voiceBtnClass = computed(() => ({
+  listening: isRecording.value,
+  waiting: isRecording.value && asrMode.value === 'waiting',
+  processing: asrMode.value === 'processing',
+}));
+
+const voiceBtnIcon = computed(() => {
+  if (asrMode.value === 'processing') return '⏳';
+  if (asrMode.value === 'listening') return '🎙️';
+  return '🎤';
+});
+
+const voiceStatusText = computed(() => {
+  switch (asrMode.value) {
+    case 'waiting': return `说"${wakeWord.value}"唤醒我`;
+    case 'listening': return '正在聆听命令...';
+    case 'processing': return '处理中...';
+    default: return '';
+  }
+});
 
 // 加载配置并初始化 TTS
 async function loadConfigAndInit() {
@@ -113,7 +148,7 @@ function toggleListening() {
   toggleServerASR();
 }
 
-// 服务端 ASR - 基于 WebSocket 的实时语音识别（服务端 VAD）
+// 服务端 ASR - 基于 WebSocket 的实时语音识别（服务端 VAD + 唤醒词）
 let realtimeASR = null;
 let isRecording = false;
 
@@ -125,6 +160,7 @@ async function toggleServerASR() {
       realtimeASR = null;
     }
     isRecording = false;
+    asrMode.value = 'idle';
     removeLastMessage('system');
   } else {
     // 开始实时识别
@@ -132,20 +168,49 @@ async function toggleServerASR() {
       isRecording = true;
       addMessage('system', '正在连接语音服务...');
 
+      const hasWakeWord = !!wakeWord.value;
+
       realtimeASR = new RealtimeASR({
-        onResult: (text) => {
-          // 识别结果
+        wakeWord: wakeWord.value,
+        stopWords: stopWords.value,
+
+        // 唤醒词模式回调
+        onWakeWord: () => {
           removeLastMessage('system');
+          addMessage('system', `🎙️ 已唤醒，请说命令...`);
+          asrMode.value = 'listening';
+        },
+        onCommand: async (text) => {
           if (text && text.trim()) {
-            handleVoiceInput(text);
+            asrMode.value = 'processing';
+            removeLastMessage('system');
+            addMessage('system', `📝 ${text}`);
+            await handleVoiceInput(text);
+            // 命令处理完成，回到等待模式（检查 ASR 是否仍在运行）
+            if (isRecording && realtimeASR && realtimeASR.isRunning) {
+              asrMode.value = 'waiting';
+              addMessage('system', `🎤 等待"${wakeWord.value}"...`);
+            }
+          }
+        },
+
+        // 普通模式回调
+        onResult: async (text) => {
+          if (text && text.trim()) {
+            removeLastMessage('system');
+            await handleVoiceInput(text);
           }
           isRecording = false;
+          asrMode.value = 'idle';
           realtimeASR = null;
         },
+
+        // 通用回调
         onError: (error) => {
           removeLastMessage('system');
           addMessage('error', '语音识别失败: ' + error);
           isRecording = false;
+          asrMode.value = 'idle';
           realtimeASR = null;
         },
         onSpeechStart: () => {
@@ -156,19 +221,34 @@ async function toggleServerASR() {
           removeLastMessage('system');
           addMessage('system', '正在识别...');
         },
+        onModeChange: (mode) => {
+          asrMode.value = mode;
+        },
         onClose: () => {
           if (isRecording) {
             removeLastMessage('system');
             isRecording = false;
+            asrMode.value = 'idle';
             realtimeASR = null;
           }
         },
       });
 
       await realtimeASR.start();
+
+      // 连接成功后，根据模式显示不同提示
+      removeLastMessage('system');
+      if (hasWakeWord) {
+        asrMode.value = 'waiting';
+        addMessage('system', `🎤 等待"${wakeWord.value}"...`);
+      } else {
+        asrMode.value = 'listening';
+        addMessage('system', '🎤 正在聆听...');
+      }
     } catch (err) {
       addMessage('error', '无法启动录音: ' + err.message);
       isRecording = false;
+      asrMode.value = 'idle';
       realtimeASR = null;
     }
   }
@@ -457,6 +537,36 @@ html, body {
   border-color: #f44336;
   color: #fff;
   animation: pulse 1.5s infinite;
+}
+
+.voice-btn.waiting {
+  background: #2196F3;
+  border-color: #2196F3;
+  color: #fff;
+  animation: pulse-slow 2.5s infinite;
+}
+
+.voice-btn.processing {
+  background: #FF9800;
+  border-color: #FF9800;
+  color: #fff;
+}
+
+.voice-status {
+  text-align: center;
+  font-size: 13px;
+  color: #666;
+  margin-top: 8px;
+  padding: 6px 12px;
+  background: #f5f5f5;
+  border-radius: 16px;
+  display: inline-block;
+}
+
+@keyframes pulse-slow {
+  0% { transform: scale(1); box-shadow: 0 0 0 0 rgba(33, 150, 243, 0.4); }
+  50% { transform: scale(1.02); box-shadow: 0 0 0 8px rgba(33, 150, 243, 0); }
+  100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(33, 150, 243, 0); }
 }
 
 @keyframes pulse {
