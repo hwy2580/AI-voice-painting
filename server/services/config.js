@@ -30,8 +30,14 @@ function getImageGenConfig() {
   };
 }
 
+function getASRConfig() {
+  const config = loadConfig();
+  return config.asr?.serverConfig || {};
+}
+
 module.exports = {
   loadConfig,
   getLLMConfig,
   getImageGenConfig,
+  getASRConfig,
 };
