@@ -75,6 +75,7 @@ const stopWords = computed(() => {
   if (typeof config === 'string') return config.split(',').map(s => s.trim()).filter(Boolean);
   return ['停止', '退出', '关闭'];
 });
+const sensitivity = computed(() => appConfig.value?.asr?.serverConfig?.sensitivity || 60);
 
 const voiceBtnClass = computed(() => ({
   listening: isRecording.value,
@@ -173,6 +174,7 @@ async function toggleServerASR() {
       realtimeASR = new RealtimeASR({
         wakeWord: wakeWord.value,
         stopWords: stopWords.value,
+        sensitivity: sensitivity.value,
 
         // 唤醒词模式回调
         onWakeWord: () => {

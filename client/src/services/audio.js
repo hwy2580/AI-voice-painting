@@ -1,6 +1,7 @@
 /**
  * 音频服务 - 实时 ASR + TTS
  */
+import { pinyin } from 'pinyin-pro';
 
 /**
  * TTSPlayer - 浏览器语音合成
@@ -70,6 +71,7 @@ export class RealtimeASR {
    * @param {Object} options
    * @param {string} options.wakeWord - 唤醒词（如"小绘小绘"），为空则使用普通模式
    * @param {string[]} options.stopWords - 停止词列表（如["停止", "退出"]）
+   * @param {number} options.sensitivity - 灵敏度（0-100，默认 60）
    * @param {Function} options.onWakeWord - 检测到唤醒词时回调
    * @param {Function} options.onCommand - 识别到命令时回调（唤醒词模式）
    * @param {Function} options.onResult - 识别结果回调（普通模式）
@@ -82,6 +84,7 @@ export class RealtimeASR {
   constructor({
     wakeWord = '',
     stopWords = ['停止', '退出', '关闭'],
+    sensitivity = 60,
     onWakeWord = null,
     onCommand = null,
     onResult = null,
@@ -93,6 +96,7 @@ export class RealtimeASR {
   } = {}) {
     this.wakeWord = wakeWord;
     this.stopWords = stopWords;
+    this.sensitivity = sensitivity;
     this.onWakeWord = onWakeWord;
     this.onCommand = onCommand;
     this.onResult = onResult;
@@ -113,6 +117,8 @@ export class RealtimeASR {
     // 唤醒词模式相关
     this._hasWakeWord = !!wakeWord;
     this._mode = 'waiting'; // 'waiting' | 'listening'
+    this._pinyinCache = new Map(); // 拼音缓存
+    this._wakeWordPinyin = wakeWord ? this._textToPinyin(wakeWord) : '';
   }
 
   /**
@@ -127,6 +133,48 @@ export class RealtimeASR {
    */
   get isWakeWordMode() {
     return this._hasWakeWord;
+  }
+
+  /**
+   * 文本转拼音（带缓存）
+   */
+  _textToPinyin(text) {
+    if (!text) return '';
+    if (this._pinyinCache.has(text)) {
+      return this._pinyinCache.get(text);
+    }
+    const result = pinyin(text, { toneType: 'none', type: 'array' }).join('');
+    this._pinyinCache.set(text, result);
+    return result;
+  }
+
+  /**
+   * 计算字符串相似度（Levenshtein 距离）
+   */
+  _similarity(a, b) {
+    if (!a || !b) return 0;
+    if (a === b) return 1;
+
+    const lenA = a.length;
+    const lenB = b.length;
+    const matrix = Array(lenA + 1).fill(null).map(() => Array(lenB + 1).fill(null));
+
+    for (let i = 0; i <= lenA; i++) matrix[i][0] = i;
+    for (let j = 0; j <= lenB; j++) matrix[0][j] = j;
+
+    for (let i = 1; i <= lenA; i++) {
+      for (let j = 1; j <= lenB; j++) {
+        const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+        matrix[i][j] = Math.min(
+          matrix[i - 1][j] + 1,
+          matrix[i][j - 1] + 1,
+          matrix[i - 1][j - 1] + cost
+        );
+      }
+    }
+
+    const maxLen = Math.max(lenA, lenB);
+    return maxLen === 0 ? 1 : 1 - matrix[lenA][lenB] / maxLen;
   }
 
   /**
@@ -256,14 +304,14 @@ export class RealtimeASR {
 
     // 唤醒词模式
     if (this._mode === 'waiting') {
-      // 检查是否包含唤醒词
-      const wakeWordIndex = text.indexOf(this.wakeWord);
-      if (wakeWordIndex !== -1) {
-        console.log('[RealtimeASR] 检测到唤醒词:', this.wakeWord);
+      // 检查是否包含唤醒词（支持拼音模糊匹配）
+      const wakeResult = this._findWakeWord(text);
+      if (wakeResult) {
+        console.log('[RealtimeASR] 检测到唤醒词:', this.wakeWord, '匹配:', wakeResult.matched);
         this.onWakeWord?.();
 
         // 提取唤醒词后面的部分作为命令
-        const commandPart = text.substring(wakeWordIndex + this.wakeWord.length).trim();
+        const commandPart = text.substring(wakeResult.endIndex).trim();
 
         // 检查停止词
         if (this._isStopWord(text)) {
@@ -309,6 +357,75 @@ export class RealtimeASR {
 
     // 继续发送音频
     this._sending = true;
+  }
+
+  /**
+   * 在文本中查找唤醒词（支持拼音模糊匹配）
+   * @param {string} text - 识别到的文本
+   * @returns {Object|null} - 匹配结果 { matched, endIndex } 或 null
+   */
+  _findWakeWord(text) {
+    // 1. 精确匹配
+    const exactIndex = text.indexOf(this.wakeWord);
+    if (exactIndex !== -1) {
+      return {
+        matched: this.wakeWord,
+        endIndex: exactIndex + this.wakeWord.length,
+      };
+    }
+
+    // 2. 拼音匹配
+    const textPinyin = this._textToPinyin(text);
+    const wakePinyin = this._wakeWordPinyin;
+
+    if (!wakePinyin) return null;
+
+    // 检查文本拼音是否包含唤醒词拼音
+    const pinyinIndex = textPinyin.indexOf(wakePinyin);
+    if (pinyinIndex !== -1) {
+      // 找到拼音匹配，计算对应的原文结束位置
+      let charIndex = 0;
+      let pinyinPos = 0;
+      for (let i = 0; i < text.length; i++) {
+        const charPinyin = this._textToPinyin(text[i]);
+        if (pinyinPos >= pinyinIndex + wakePinyin.length) {
+          return {
+            matched: text.substring(pinyinIndex > 0 ? charIndex : 0, i),
+            endIndex: i,
+          };
+        }
+        pinyinPos += charPinyin.length;
+        charIndex = i;
+      }
+      // 如果遍历完还没返回，说明匹配到末尾
+      return {
+        matched: text,
+        endIndex: text.length,
+      };
+    }
+
+    // 3. 模糊匹配（相似度 > 阈值）
+    // 对文本中每个可能的子串进行匹配
+    const wakeLen = this.wakeWord.length;
+    const threshold = this.sensitivity / 100;
+
+    for (let i = 0; i <= text.length - wakeLen + 2; i++) {
+      for (let len = wakeLen - 1; len <= wakeLen + 2; len++) {
+        if (i + len > text.length) break;
+        const subText = text.substring(i, i + len);
+        const subPinyin = this._textToPinyin(subText);
+        const sim = this._similarity(wakePinyin, subPinyin);
+        if (sim >= threshold) {
+          console.log(`[RealtimeASR] 模糊匹配: "${subText}" (相似度: ${(sim * 100).toFixed(1)}%)`);
+          return {
+            matched: subText,
+            endIndex: i + len,
+          };
+        }
+      }
+    }
+
+    return null;
   }
 
   /**

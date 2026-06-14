@@ -35,6 +35,11 @@
             <input type="text" v-model="config.asr.serverConfig.stopWords" placeholder="停止,退出,关闭" />
             <small class="form-hint">说这些词时会自动停止语音监听</small>
           </div>
+          <div class="form-group" v-if="config.asr.serverConfig.wakeWord">
+            <label>唤醒灵敏度: {{ config.asr.serverConfig.sensitivity || 60 }}%</label>
+            <input type="range" v-model.number="config.asr.serverConfig.sensitivity" min="30" max="90" step="5" class="sensitivity-slider" />
+            <small class="form-hint">越高越严格，越低越宽松（支持同音字匹配）</small>
+          </div>
         </section>
 
         <!-- TTS 配置 -->
@@ -164,6 +169,7 @@ const defaultConfig = {
       language: 'zh',
       wakeWord: '',
       stopWords: '停止,退出,关闭',
+      sensitivity: 60,
     },
   },
   tts: {
@@ -321,6 +327,37 @@ function close() {
   margin-top: 4px;
   font-size: 12px;
   color: #999;
+}
+
+.sensitivity-slider {
+  width: 100%;
+  height: 6px;
+  -webkit-appearance: none;
+  appearance: none;
+  background: #ddd;
+  border-radius: 3px;
+  outline: none;
+  padding: 0;
+  border: none;
+}
+
+.sensitivity-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #4f46e5;
+  cursor: pointer;
+}
+
+.sensitivity-slider::-moz-range-thumb {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #4f46e5;
+  cursor: pointer;
+  border: none;
 }
 
 .modal-footer {
