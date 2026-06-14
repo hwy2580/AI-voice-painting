@@ -3,6 +3,7 @@ const { getASRConfig } = require('../config');
 
 /**
  * 处理浏览器客户端的 WebSocket 连接，代理到 Qwen Realtime ASR API
+ * 支持持续会话模式（唤醒词检测）
  * @param {WebSocket} clientWs - 浏览器客户端的 WebSocket 连接
  */
 function handleRealtimeASR(clientWs) {
@@ -29,6 +30,7 @@ function handleRealtimeASR(clientWs) {
   });
 
   let sessionReady = false;
+  let keepAlive = config.keepAlive !== false; // 默认开启持续会话
 
   qwenWs.on('open', () => {
     console.log('[ASR] 已连接到 Qwen');
@@ -84,9 +86,35 @@ function handleRealtimeASR(clientWs) {
           break;
         case 'conversation.item.input_audio_transcription.completed':
           console.log('[ASR] 识别结果:', event.transcript);
+          // 持续会话模式：不关闭连接，继续等待下一次语音
           break;
         case 'session.finished':
           console.log('[ASR] 会话结束');
+          // 持续会话模式：重新创建会话
+          if (keepAlive && clientWs.readyState === WebSocket.OPEN) {
+            console.log('[ASR] 持续会话模式：重新创建会话');
+            setTimeout(() => {
+              if (qwenWs.readyState === WebSocket.OPEN) {
+                qwenWs.send(JSON.stringify({
+                  event_id: 'event_reinit',
+                  type: 'session.update',
+                  session: {
+                    modalities: ['text'],
+                    input_audio_format: 'pcm',
+                    sample_rate: 16000,
+                    input_audio_transcription: {
+                      language: config.language || 'zh',
+                    },
+                    turn_detection: {
+                      type: 'server_vad',
+                      threshold: 0.0,
+                      silence_duration_ms: 400,
+                    },
+                  },
+                }));
+              }
+            }, 500);
+          }
           break;
         case 'error':
           console.error('[ASR] 错误:', event.error);
@@ -107,7 +135,7 @@ function handleRealtimeASR(clientWs) {
   qwenWs.on('close', (code, reason) => {
     console.log(`[ASR] Qwen 连接已关闭: ${code} ${reason}`);
     if (clientWs.readyState === WebSocket.OPEN) {
-      clientWs.close();
+      clientWs.send(JSON.stringify({ type: 'disconnected' }));
     }
   });
 
@@ -133,6 +161,12 @@ function handleRealtimeASR(clientWs) {
             event_id: `event_finish_${Date.now()}`,
             type: 'session.finish',
           }));
+        }
+      } else if (msg.type === 'config') {
+        // 客户端更新配置（如唤醒词）
+        if (msg.keepAlive !== undefined) {
+          keepAlive = msg.keepAlive;
+          console.log(`[ASR] 持续会话模式: ${keepAlive ? '开启' : '关闭'}`);
         }
       }
     } catch (e) {

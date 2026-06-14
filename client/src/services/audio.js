@@ -55,20 +55,52 @@ export class ServerTTS {
 /**
  * RealtimeASR - 基于 WebSocket 的实时语音识别（服务端 VAD）
  *
+ * 支持两种模式：
+ * 1. 普通模式：点击录音 → 识别 → 返回结果
+ * 2. 唤醒词模式：持续监听 → 检测唤醒词 → 识别命令 → 自动回到监听
+ *
  * 流程：
  * 1. start() → 连接 WebSocket，开始采集 PCM 音频并流式发送
  * 2. 服务端 VAD 检测到说话 → speech_started 事件
  * 3. 服务端 VAD 检测到静音 → speech_stopped + transcription.completed 事件
- * 4. onResult 回调返回识别文本
- * 5. 自动停止，等待下次调用
+ * 4. 根据模式处理识别结果
  */
 export class RealtimeASR {
-  constructor({ onResult = null, onError = null, onSpeechStart = null, onSpeechEnd = null, onClose = null } = {}) {
+  /**
+   * @param {Object} options
+   * @param {string} options.wakeWord - 唤醒词（如"小绘小绘"），为空则使用普通模式
+   * @param {string[]} options.stopWords - 停止词列表（如["停止", "退出"]）
+   * @param {Function} options.onWakeWord - 检测到唤醒词时回调
+   * @param {Function} options.onCommand - 识别到命令时回调（唤醒词模式）
+   * @param {Function} options.onResult - 识别结果回调（普通模式）
+   * @param {Function} options.onError - 错误回调
+   * @param {Function} options.onSpeechStart - 说话开始回调
+   * @param {Function} options.onSpeechEnd - 说话结束回调
+   * @param {Function} options.onClose - 连接关闭回调
+   * @param {Function} options.onModeChange - 模式变化回调
+   */
+  constructor({
+    wakeWord = '',
+    stopWords = ['停止', '退出', '关闭'],
+    onWakeWord = null,
+    onCommand = null,
+    onResult = null,
+    onError = null,
+    onSpeechStart = null,
+    onSpeechEnd = null,
+    onClose = null,
+    onModeChange = null,
+  } = {}) {
+    this.wakeWord = wakeWord;
+    this.stopWords = stopWords;
+    this.onWakeWord = onWakeWord;
+    this.onCommand = onCommand;
     this.onResult = onResult;
     this.onError = onError;
     this.onSpeechStart = onSpeechStart;
     this.onSpeechEnd = onSpeechEnd;
     this.onClose = onClose;
+    this.onModeChange = onModeChange;
 
     this.ws = null;
     this.audioContext = null;
@@ -77,6 +109,24 @@ export class RealtimeASR {
     this.isRunning = false;
     this._ready = false;
     this._sending = false;
+
+    // 唤醒词模式相关
+    this._hasWakeWord = !!wakeWord;
+    this._mode = 'waiting'; // 'waiting' | 'listening'
+  }
+
+  /**
+   * 当前模式
+   */
+  get mode() {
+    return this._mode;
+  }
+
+  /**
+   * 是否在唤醒词模式
+   */
+  get isWakeWordMode() {
+    return this._hasWakeWord;
   }
 
   /**
@@ -110,6 +160,10 @@ export class RealtimeASR {
 
       this.ws.onopen = () => {
         console.log('[RealtimeASR] WebSocket 已连接');
+        // 通知服务端开启持续会话模式
+        if (this._hasWakeWord) {
+          this.ws.send(JSON.stringify({ type: 'config', keepAlive: true }));
+        }
       };
 
       this.ws.onmessage = (event) => {
@@ -145,6 +199,7 @@ export class RealtimeASR {
         this._ready = true;
         console.log('[RealtimeASR] 会话就绪，开始采集音频');
         this._startAudioCapture();
+        this._setMode(this._hasWakeWord ? 'waiting' : 'listening');
         resolveStart?.();
         break;
 
@@ -165,19 +220,112 @@ export class RealtimeASR {
 
       case 'conversation.item.input_audio_transcription.completed':
         console.log('[RealtimeASR] 最终结果:', data.transcript);
-        this.isRunning = false;
-        this.onResult?.(data.transcript);
-        setTimeout(() => this._cleanup(), 100);
+        this._handleTranscription(data.transcript);
         break;
 
       case 'session.finished':
         console.log('[RealtimeASR] 会话结束');
+        // 持续会话模式下，服务端会自动重新创建会话
         break;
 
       case 'error':
         console.error('[RealtimeASR] 服务端错误:', data.error);
         this.onError?.(data.error?.message || '识别错误');
         break;
+    }
+  }
+
+  /**
+   * 处理识别结果
+   */
+  _handleTranscription(transcript) {
+    if (!transcript || !transcript.trim()) {
+      // 空结果，继续等待
+      this._sending = true;
+      return;
+    }
+
+    const text = transcript.trim();
+
+    // 普通模式：直接返回结果
+    if (!this._hasWakeWord) {
+      this.onResult?.(text);
+      // 普通模式下不自动停止，由外部控制
+      return;
+    }
+
+    // 唤醒词模式
+    if (this._mode === 'waiting') {
+      // 检查是否包含唤醒词
+      const wakeWordIndex = text.indexOf(this.wakeWord);
+      if (wakeWordIndex !== -1) {
+        console.log('[RealtimeASR] 检测到唤醒词:', this.wakeWord);
+        this.onWakeWord?.();
+
+        // 提取唤醒词后面的部分作为命令
+        const commandPart = text.substring(wakeWordIndex + this.wakeWord.length).trim();
+
+        // 检查停止词
+        if (this._isStopWord(text)) {
+          console.log('[RealtimeASR] 检测到停止词');
+          this.stop();
+          return;
+        }
+
+        if (commandPart) {
+          // 唤醒词后面直接跟了命令
+          console.log('[RealtimeASR] 唤醒词 + 命令:', commandPart);
+          this._setMode('listening');
+          this.onCommand?.(commandPart);
+          // 处理完命令后回到等待模式
+          setTimeout(() => this._setMode('waiting'), 500);
+        } else {
+          // 只说了唤醒词，进入聆听模式
+          this._setMode('listening');
+        }
+      } else {
+        // 没有唤醒词，检查停止词
+        if (this._isStopWord(text)) {
+          console.log('[RealtimeASR] 检测到停止词');
+          this.stop();
+          return;
+        }
+        console.log('[RealtimeASR] 等待唤醒词，忽略:', text);
+      }
+    } else if (this._mode === 'listening') {
+      // 已经在聆听模式，等待命令
+      // 检查停止词
+      if (this._isStopWord(text)) {
+        console.log('[RealtimeASR] 检测到停止词');
+        this.stop();
+        return;
+      }
+
+      console.log('[RealtimeASR] 识别到命令:', text);
+      this.onCommand?.(text);
+      // 处理完命令后回到等待模式
+      setTimeout(() => this._setMode('waiting'), 500);
+    }
+
+    // 继续发送音频
+    this._sending = true;
+  }
+
+  /**
+   * 检查是否是停止词
+   */
+  _isStopWord(text) {
+    return this.stopWords.some(word => text.includes(word));
+  }
+
+  /**
+   * 设置模式
+   */
+  _setMode(mode) {
+    if (this._mode !== mode) {
+      this._mode = mode;
+      console.log('[RealtimeASR] 模式切换:', mode);
+      this.onModeChange?.(mode);
     }
   }
 
@@ -235,6 +383,24 @@ export class RealtimeASR {
     this._cleanup();
   }
 
+  /**
+   * 更新唤醒词
+   */
+  setWakeWord(wakeWord) {
+    this.wakeWord = wakeWord;
+    this._hasWakeWord = !!wakeWord;
+    if (!wakeWord && this._mode === 'waiting') {
+      this._setMode('listening');
+    }
+  }
+
+  /**
+   * 更新停止词
+   */
+  setStopWords(stopWords) {
+    this.stopWords = stopWords || [];
+  }
+
   _cleanup() {
     if (this.workletNode) {
       this.workletNode.disconnect();
@@ -249,5 +415,6 @@ export class RealtimeASR {
       this.stream = null;
     }
     this._ready = false;
+    this._mode = 'waiting';
   }
 }

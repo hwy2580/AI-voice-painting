@@ -24,6 +24,17 @@
               <option value="ko">韩文</option>
             </select>
           </div>
+
+          <div class="form-group">
+            <label>唤醒词（留空则不使用唤醒词模式）</label>
+            <input type="text" v-model="config.asr.serverConfig.wakeWord" placeholder="如：小绘小绘" />
+            <small class="form-hint">设置后，需要说出唤醒词才能开始识别命令</small>
+          </div>
+          <div class="form-group" v-if="config.asr.serverConfig.wakeWord">
+            <label>停止词（逗号分隔）</label>
+            <input type="text" v-model="config.asr.serverConfig.stopWords" placeholder="停止,退出,关闭" />
+            <small class="form-hint">说这些词时会自动停止语音监听</small>
+          </div>
         </section>
 
         <!-- TTS 配置 -->
@@ -151,6 +162,8 @@ const defaultConfig = {
     serverConfig: {
       apiKey: '',
       language: 'zh',
+      wakeWord: '',
+      stopWords: '停止,退出,关闭',
     },
   },
   tts: {
@@ -301,6 +314,13 @@ function close() {
   border: 1px solid #ddd;
   border-radius: 6px;
   font-size: 14px;
+}
+
+.form-hint {
+  display: block;
+  margin-top: 4px;
+  font-size: 12px;
+  color: #999;
 }
 
 .modal-footer {

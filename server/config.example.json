@@ -3,7 +3,9 @@
     "serverConfig": {
       "apiKey": "",
       "model": "qwen3-asr-flash-realtime",
-      "language": "zh"
+      "language": "zh",
+      "wakeWord": "小绘小绘",
+      "stopWords": "停止,退出,关闭"
     }
   },
   "tts": {
