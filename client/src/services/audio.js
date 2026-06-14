@@ -394,3 +394,76 @@ export class TTSPlayer {
     this._currentUtterance = null;
   }
 }
+
+/**
+ * ServerASR - 服务端语音识别
+ */
+export class ServerASR {
+  constructor({ onResult = null, onError = null } = {}) {
+    this.onResult = onResult;
+    this.onError = onError;
+  }
+
+  /**
+   * 发送音频到服务端进行识别
+   * @param {Blob} audioBlob - 录音数据
+   */
+  async recognize(audioBlob) {
+    try {
+      const { serverASR } = await import('./api.js');
+      const result = await serverASR(audioBlob);
+      this.onResult?.(result);
+      return result;
+    } catch (error) {
+      this.onError?.(error.message);
+      throw error;
+    }
+  }
+}
+
+/**
+ * ServerTTS - 服务端语音合成
+ */
+export class ServerTTS {
+  /**
+   * 播放服务端合成的语音
+   * @param {string} text - 要播放的文本
+   * @returns {Promise<void>}
+   */
+  async speak(text) {
+    try {
+      const { serverTTS } = await import('./api.js');
+      const base64Audio = await serverTTS(text);
+
+      // 将 base64 转为 Blob 并播放
+      const binary = atob(base64Audio);
+      const array = new Uint8Array(binary.length);
+      for (let i = 0; i < binary.length; i++) {
+        array[i] = binary.charCodeAt(i);
+      }
+      const audioBlob = new Blob([array], { type: 'audio/mp3' });
+      const audioUrl = URL.createObjectURL(audioBlob);
+
+      return new Promise((resolve, reject) => {
+        const audio = new Audio(audioUrl);
+        audio.onended = () => {
+          URL.revokeObjectURL(audioUrl);
+          resolve();
+        };
+        audio.onerror = (e) => {
+          URL.revokeObjectURL(audioUrl);
+          reject(new Error('音频播放失败'));
+        };
+        audio.play();
+      });
+    } catch (error) {
+      console.error('TTS 播放错误:', error);
+      throw error;
+    }
+  }
+
+  stop() {
+    const audios = document.querySelectorAll('audio');
+    audios.forEach(a => { a.pause(); a.currentTime = 0; });
+  }
+}
