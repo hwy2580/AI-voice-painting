@@ -10,7 +10,8 @@
 - 🗣️ 智能对话 — 支持语音修正、取消、重试
 - 🔊 语音反馈 — TTS 实时播报状态和结果
 - 🎯 服务端 VAD — 自动检测语音结束，无需手动停止
-- ⚙️ 可配置 — TTS/LLM/文生图均可切换 provider
+- 🔔 唤醒词模式 — 持续监听，说出唤醒词后才进入命令模式，支持拼音模糊匹配
+- ⚙️ 可配置 — TTS/LLM/文生图可切换 provider，唤醒词/灵敏度可自定义
 
 ## 技术栈
 
@@ -89,7 +90,10 @@ npm run dev
       "apiKey": "your-dashscope-api-key",
       "model": "qwen3-asr-flash-realtime",
       "language": "zh"
-    }
+    },
+    "wakeWord": "小绘",
+    "stopWords": "退出,停止,关闭",
+    "sensitivity": 60
   },
   "tts": {
     "provider": "server",
@@ -121,6 +125,9 @@ npm run dev
 |------|------|
 | `asr.serverConfig.apiKey` | DashScope API Key（必填） |
 | `asr.serverConfig.language` | 识别语言（`zh` 中文、`en` 英文、`ja` 日文、`ko` 韩文） |
+| `asr.wakeWord` | 唤醒词（为空则为直接识别模式，非空则持续监听等待唤醒词） |
+| `asr.stopWords` | 停止词，逗号分隔（匹配后退出命令模式，回到等待唤醒词状态） |
+| `asr.sensitivity` | 唤醒词匹配灵敏度，30-90，值越高匹配越严格（默认 60） |
 | `tts.provider` | `"browser"` 使用浏览器 TTS，`"server"` 使用服务端 TTS（Qwen） |
 | `tts.serverConfig.model` | TTS 模型（`qwen3-tts-flash`、`qwen3-tts-instruct-flash`） |
 | `llm.provider` | LLM Provider（`"openai"` 或 `"anthropic"`） |
@@ -133,15 +140,16 @@ npm run dev
 ## 使用方法
 
 1. 启动服务后，打开浏览器访问 `http://localhost:3000`
-2. 点击麦克风按钮开始说话（或直接输入文字）
-3. 说完后自动停止识别（服务端 VAD），例如：
-   - 「画一只橘猫」
-   - 「画一个日落场景」
-4. 等待 AI 生成图片
+2. 点击麦克风按钮开始（默认唤醒词模式，需说出唤醒词才进入命令模式）
+3. 说出唤醒词（默认"小绘"）后，再给出绘图指令，例如：
+   - 「小绘，画一只橘猫」
+   - 「小绘，画一个日落场景」
+4. 说完后自动停止识别（服务端 VAD），等待 AI 生成图片
 5. 如需修改，继续说：
    - 「把背景换成草坪」
    - 「把猫改成黑色」
-6. 点击右上角 ⚙ 按钮可打开配置面板
+6. 说「退出」可回到等待唤醒词状态
+7. 点击右上角 ⚙ 按钮可打开配置面板，自定义唤醒词、灵敏度等
 
 ## 项目结构
 
@@ -158,15 +166,24 @@ AI-voice-painting/
 │   │   ├── llm.js       # LLM 调用封装
 │   │   ├── svg-gen.js   # SVG 代码生成
 │   │   ├── image-gen.js # 文生图 API 调用
-│   │   ├── asr/         # ASR（WebSocket 代理）
-│   │   └── tts/         # TTS Provider（Qwen）
+│   │   ├── asr/
+│   │   │   └── qwen-realtime.js  # WebSocket ASR 代理（Qwen Realtime + VAD）
+│   │   └── tts/
+│   │       ├── index.js          # TTS Provider 调度
+│   │       └── qwen.js           # Qwen TTS 调用
 │   └── config.json      # 配置文件（不提交）
 ├── client/              # 前端代码
 │   ├── src/
-│   │   ├── components/  # Vue 组件（含 ConfigModal）
-│   │   └── services/    # 前端服务（api.js、audio.js）
+│   │   ├── components/
+│   │   │   ├── CanvasView.vue   # SVG/图片渲染
+│   │   │   ├── ChatLog.vue      # 对话记录
+│   │   │   ├── ConfigModal.vue  # 配置面板（Modal 弹窗）
+│   │   │   └── VoicePanel.vue   # 语音录制 + 状态指示
+│   │   └── services/
+│   │       ├── api.js           # 后端 API 调用
+│   │       └── audio.js         # RealtimeASR + TTS + 唤醒词匹配
 │   └── package.json
-├── md/                  # 设计文档（不提交）
+├── md/                  # 设计文档
 ├── package.json         # 根 package.json
 └── README.md
 ```
@@ -183,9 +200,10 @@ AI-voice-painting/
 | F6: TTS 反馈    | ✅ 已完成 | 浏览器 TTS / Qwen TTS            |
 | F7: SSE 流式    | ✅ 已完成 | 实时状态推送                     |
 | F8: 错误处理    | ✅ 已完成 | 绘图降级、网络错误处理           |
-| F9: 实时 ASR    | ✅ 已完成 | WebSocket + 服务端 VAD 自动停止  |
+| F9: 实时 ASR    | ✅ 已完成 | WebSocket + 服务端 VAD           |
 | F10: 服务端 TTS | ✅ 已完成 | Qwen TTS 支持                    |
-| F11: 配置面板   | ✅ 已完成 | Web 配置面板                     |
+| F11: 配置面板   | ✅ 已完成 | ConfigModal 弹窗配置             |
+| F12: 唤醒词     | ✅ 已完成 | 拼音模糊匹配 + 停止词 + 灵敏度  |
 
 ## 支持的文生图 Provider
 
@@ -214,7 +232,7 @@ AI-voice-painting/
 
 详细设计文档位于 `md/` 目录：
 
-- `md/2026-06-13-voice-drawing-tool-design.md` — 完整设计文档
+- `md/design.md` — 完整设计文档
 
 ## 许可证
 
