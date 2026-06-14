@@ -6,11 +6,10 @@
     "model": "gpt-4o"
   },
   "imageGen": {
-    "provider": "openai",
+    "provider": "agnes",
     "apiKey": "",
-    "baseUrl": "",
-    "model": "dall-e-3",
-    "size": "1024x1024",
-    "quality": "standard"
+    "baseUrl": "https://apihub.agnes-ai.com/v1",
+    "model": "agnes-image-2.0-flash",
+    "size": "1024x1024"
   }
 }

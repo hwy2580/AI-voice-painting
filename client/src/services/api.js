@@ -30,11 +30,16 @@ export async function drawSVG(prompt) {
   return response.json();
 }
 
-export async function drawImage(prompt) {
+export async function drawImage(prompt, image = null) {
+  const body = { prompt };
+  if (image) {
+    body.image = image;
+  }
+
   const response = await fetch(`${API_BASE}/draw/img`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ prompt }),
+    body: JSON.stringify(body),
   });
 
   if (!response.ok) {
