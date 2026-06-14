@@ -14,5 +14,8 @@
   },
   "devDependencies": {
     "concurrently": "^8.2.0"
+  },
+  "dependencies": {
+    "express-fileupload": "^1.5.2"
   }
 }

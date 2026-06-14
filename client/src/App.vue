@@ -25,11 +25,19 @@
           placeholder="输入文字或点击麦克风说话..."
           class="text-input"
         />
-        <button class="voice-btn" :class="{ listening: asr.isListening }" @click="toggleListening">
+        <button class="voice-btn" :class="{ listening: asr?.isListening || isRecording }" @click="toggleListening">
           🎤
         </button>
       </div>
     </footer>
+
+    <!-- Settings -->
+    <button class="settings-btn" @click="showConfig = true">⚙</button>
+    <ConfigModal
+      :visible="showConfig"
+      @close="showConfig = false"
+      @saved="onConfigSaved"
+    />
   </div>
 </template>
 
@@ -37,8 +45,9 @@
 import { ref, reactive, onMounted, onUnmounted } from 'vue';
 import ChatLog from './components/ChatLog.vue';
 import CanvasView from './components/CanvasView.vue';
-import { sendChat, drawSVG, drawImage, connectSSE } from './services/api.js';
-import { TTSPlayer, BrowserASR } from './services/audio.js';
+import { sendChat, drawSVG, drawImage, connectSSE, fetchConfig } from './services/api.js';
+import { TTSPlayer, BrowserASR, ServerASR, ServerTTS } from './services/audio.js';
+import ConfigModal from './components/ConfigModal.vue';
 
 // --- State ---
 const messages = reactive([]);
@@ -49,49 +58,78 @@ const conversation = ref([]);
 const textInput = ref('');
 const asrRetryCount = ref(0);
 const MAX_ASR_RETRIES = 3;
+const showConfig = ref(false);
+const appConfig = ref(null);
 
 // --- TTS & ASR ---
-const tts = new TTSPlayer();
-const asr = new BrowserASR({
-  onResult: ({ text, confidence }) => {
-    console.log('ASR 结果:', text, '置信度:', confidence);
-    asrRetryCount.value = 0; // 识别成功，重置重试计数
-    handleVoiceInput(text);
-  },
-  onError: (error) => {
-    console.error('ASR 错误:', error);
-    asrRetryCount.value++;
+let tts = new TTSPlayer();
+let asr = null;
 
-    if (error === 'network') {
-      if (asrRetryCount.value < MAX_ASR_RETRIES) {
-        addMessage('error', '语音识别网络错误，正在重试...');
-        setTimeout(() => {
-          try { asr.start(); } catch (e) { /* ignore */ }
-        }, 1000);
+// 初始化 ASR（浏览器模式）
+function initBrowserASR() {
+  asr = new BrowserASR({
+    onResult: ({ text, confidence }) => {
+      console.log('ASR 结果:', text, '置信度:', confidence);
+      asrRetryCount.value = 0;
+      handleVoiceInput(text);
+    },
+    onError: (error) => {
+      console.error('ASR 错误:', error);
+      asrRetryCount.value++;
+
+      if (error === 'network') {
+        if (asrRetryCount.value < MAX_ASR_RETRIES) {
+          addMessage('error', '语音识别网络错误，正在重试...');
+          setTimeout(() => {
+            try { asr.start(); } catch (e) { /* ignore */ }
+          }, 1000);
+        } else {
+          addMessage('error', '语音识别需要网络连接，请检查网络或使用文字输入');
+          asrRetryCount.value = 0;
+        }
+      } else if (error === 'not-allowed') {
+        addMessage('error', '请允许麦克风权限后重试');
+      } else if (error === 'no-speech') {
+        if (asrRetryCount.value < MAX_ASR_RETRIES) {
+          setTimeout(() => {
+            try { asr.start(); } catch (e) { /* ignore */ }
+          }, 500);
+        } else {
+          addMessage('system', '没有检测到语音，请点击麦克风重试或使用文字输入');
+          asrRetryCount.value = 0;
+        }
       } else {
-        addMessage('error', '语音识别需要网络连接，请检查网络或使用文字输入');
-        asrRetryCount.value = 0;
+        addMessage('error', '语音识别失败: ' + error);
       }
-    } else if (error === 'not-allowed') {
-      addMessage('error', '请允许麦克风权限后重试');
-    } else if (error === 'no-speech') {
-      // 没有检测到语音，不提示错误，静默重试
-      if (asrRetryCount.value < MAX_ASR_RETRIES) {
-        setTimeout(() => {
-          try { asr.start(); } catch (e) { /* ignore */ }
-        }, 500);
-      } else {
-        addMessage('system', '没有检测到语音，请点击麦克风重试或使用文字输入');
-        asrRetryCount.value = 0;
-      }
+    },
+    onEnd: () => {
+      console.log('ASR 结束');
+    },
+  });
+}
+
+// 加载配置并初始化 ASR/TTS
+async function loadConfigAndInit() {
+  try {
+    appConfig.value = await fetchConfig();
+    console.log('配置已加载:', appConfig.value);
+
+    // 根据配置初始化 TTS
+    if (appConfig.value.tts?.provider === 'server') {
+      tts = new ServerTTS();
+      console.log('使用服务端 TTS');
     } else {
-      addMessage('error', '语音识别失败: ' + error);
+      tts = new TTSPlayer();
+      console.log('使用浏览器 TTS');
     }
-  },
-  onEnd: () => {
-    console.log('ASR 结束');
-  },
-});
+
+    // ASR 需要在录音时动态切换，这里先初始化浏览器 ASR
+    initBrowserASR();
+  } catch (error) {
+    console.error('加载配置失败:', error);
+    initBrowserASR();
+  }
+}
 
 // --- SSE connection ---
 let eventSource = null;
@@ -123,6 +161,13 @@ function removeLastMessage(role) {
 
 // --- Toggle ASR listening ---
 function toggleListening() {
+  // 服务端 ASR 使用录音 + 上传模式
+  if (appConfig.value?.asr?.provider === 'server') {
+    toggleServerASR();
+    return;
+  }
+
+  // 浏览器 ASR 使用 Web Speech API
   if (asr.isListening) {
     asr.stop();
   } else {
@@ -133,6 +178,59 @@ function toggleListening() {
       addMessage('error', err.message);
     }
   }
+}
+
+// 服务端 ASR 录音逻辑
+let recorder = null;
+let isRecording = false;
+
+async function toggleServerASR() {
+  if (isRecording) {
+    // 停止录音并发送到服务器
+    try {
+      addMessage('system', '正在识别...');
+      const audioBlob = await recorder.stopRecording();
+      isRecording = false;
+
+      const serverAsr = new ServerASR({
+        onResult: (result) => {
+          console.log('服务端 ASR 结果:', result);
+          handleVoiceInput(result.text);
+        },
+        onError: (error) => {
+          addMessage('error', '语音识别失败: ' + error);
+        },
+      });
+
+      await serverAsr.recognize(audioBlob);
+    } catch (err) {
+      addMessage('error', '录音失败: ' + err.message);
+      isRecording = false;
+    }
+  } else {
+    // 开始录音
+    try {
+      const { VoiceRecorder } = await import('./services/audio.js');
+      recorder = new VoiceRecorder({
+        silenceTimeout: 2000,
+        onStateChange: (state) => {
+          console.log('录音状态:', state);
+          if (state === 'recording') {
+            addMessage('system', '正在录音，请说话...');
+          }
+        },
+      });
+
+      await recorder.startListening();
+      isRecording = true;
+    } catch (err) {
+      addMessage('error', '无法启动录音: ' + err.message);
+    }
+  }
+}
+
+async function onConfigSaved() {
+  await loadConfigAndInit();
 }
 
 // --- Handle text input ---
@@ -236,7 +334,11 @@ async function executeDrawing(method, prompt, image = null) {
 }
 
 // --- SSE lifecycle ---
-onMounted(() => {
+onMounted(async () => {
+  // 加载配置并初始化 ASR/TTS
+  await loadConfigAndInit();
+
+
   eventSource = connectSSE({
     onConnected: () => {
       console.log('SSE 已连接');
@@ -397,6 +499,25 @@ html, body {
   0% { transform: scale(1); }
   50% { transform: scale(1.05); }
   100% { transform: scale(1); }
+}
+
+.settings-btn {
+  position: fixed;
+  top: 16px;
+  right: 16px;
+  background: rgba(0, 0, 0, 0.5);
+  border: none;
+  color: white;
+  font-size: 20px;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  cursor: pointer;
+  z-index: 100;
+}
+
+.settings-btn:hover {
+  background: rgba(0, 0, 0, 0.7);
 }
 
 /* 响应式：小屏幕时切换为上下布局 */
