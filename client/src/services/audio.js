@@ -311,7 +311,7 @@ export class RealtimeASR {
         this.onWakeWord?.();
 
         // 提取唤醒词后面的部分作为命令
-        const commandPart = text.substring(wakeResult.endIndex).trim();
+        const commandPart = text.substring(wakeResult.endIndex).trim().replace(/^[，,。.、!！?？\s]+/, '');
 
         // 检查停止词
         if (this._isStopWord(text)) {
