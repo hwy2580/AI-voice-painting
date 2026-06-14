@@ -5,7 +5,8 @@
       "model": "qwen3-asr-flash-realtime",
       "language": "zh",
       "wakeWord": "小绘小绘",
-      "stopWords": "停止,退出,关闭"
+      "stopWords": "停止,退出,关闭",
+      "sensitivity": 60
     }
   },
   "tts": {
