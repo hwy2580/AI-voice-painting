@@ -162,7 +162,7 @@ async function handleVoiceInput(userText) {
     conversation.value.push({ role: 'assistant', content: replyText });
 
     // Step 2: Generate drawing based on chat result
-    if (chatResult.type === 'draw_intent') {
+    if (chatResult.type === 'draw_intent' || chatResult.type === 'modify') {
       await executeDrawing(chatResult.method || 'svg', chatResult.prompt || userText.trim());
     }
 
