@@ -30,6 +30,14 @@
         </button>
       </div>
     </footer>
+
+    <!-- Settings -->
+    <button class="settings-btn" @click="showConfig = true">⚙</button>
+    <ConfigModal
+      :visible="showConfig"
+      @close="showConfig = false"
+      @saved="onConfigSaved"
+    />
   </div>
 </template>
 
@@ -39,6 +47,7 @@ import ChatLog from './components/ChatLog.vue';
 import CanvasView from './components/CanvasView.vue';
 import { sendChat, drawSVG, drawImage, connectSSE } from './services/api.js';
 import { TTSPlayer, BrowserASR } from './services/audio.js';
+import ConfigModal from './components/ConfigModal.vue';
 
 // --- State ---
 const messages = reactive([]);
@@ -49,6 +58,7 @@ const conversation = ref([]);
 const textInput = ref('');
 const asrRetryCount = ref(0);
 const MAX_ASR_RETRIES = 3;
+const showConfig = ref(false);
 
 // --- TTS & ASR ---
 const tts = new TTSPlayer();
@@ -133,6 +143,11 @@ function toggleListening() {
       addMessage('error', err.message);
     }
   }
+}
+
+async function onConfigSaved() {
+  // 重新加载配置，更新 ASR/TTS provider
+  // The config will be reloaded on next use
 }
 
 // --- Handle text input ---
@@ -397,6 +412,25 @@ html, body {
   0% { transform: scale(1); }
   50% { transform: scale(1.05); }
   100% { transform: scale(1); }
+}
+
+.settings-btn {
+  position: fixed;
+  top: 16px;
+  right: 16px;
+  background: rgba(0, 0, 0, 0.5);
+  border: none;
+  color: white;
+  font-size: 20px;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  cursor: pointer;
+  z-index: 100;
+}
+
+.settings-btn:hover {
+  background: rgba(0, 0, 0, 0.7);
 }
 
 /* 响应式：小屏幕时切换为上下布局 */
