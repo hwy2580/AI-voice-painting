@@ -149,9 +149,25 @@ AI-voice-painting/
 | -------- | --------------------- | ------------------------ |
 | agnes    | agnes-image-2.0-flash | 推荐，支持文生图、图生图 |
 | openai   | dall-e-3              | OpenAI DALL-E 3          |
-| qwen     | qwen-image-2.0wanx-v  | 通义千问                 |
+| qwen     | qwen-image-2.0        | 通义千问                 |
 | zhipu    | cogview-3-flash       | 智谱 CogView             |
 | baidu    | wenxin-yige           | 文心一格                 |
+
+### 支持的 ASR Provider
+
+| Provider | 模型 | 说明 |
+|----------|------|------|
+| browser | Web Speech API | 浏览器原生，无需 API Key |
+| openai | whisper-1 | OpenAI Whisper，多语言支持 |
+| qwen | qwen-audio-turbo | 通义千问 ASR，国内低延迟 |
+
+### 支持的 TTS Provider
+
+| Provider | 模型 | 说明 |
+|----------|------|------|
+| browser | Speech Synthesis | 浏览器原生，无需 API Key |
+| qwen | qwen-turbo-latest | 通义千问 TTS，优先推荐 |
+| openai | tts-1 | OpenAI TTS，音质好 |
 
 ## 相关文档
 
