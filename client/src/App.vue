@@ -72,6 +72,7 @@ const asrMode = ref('idle'); // 'idle' | 'waiting' | 'listening' | 'processing'
 // --- Command interruption ---
 let commandSeqId = 0;   // 每次 handleVoiceInput 递增，旧命令检测到不匹配就停止
 let drawSeqId = 0;      // 每次 executeDrawing 递增，过期结果丢弃
+let ttsPlaying = false; // TTS 正在播放，抑制 ASR 状态消息
 
 // --- History ---
 const history = ref([]); // { id, type: 'svg'|'image', content?, url?, prompt, time }
@@ -214,14 +215,17 @@ async function toggleServerASR() {
 
         // 唤醒词模式回调
         onWakeWord: () => {
-          removeLastMessage('system');
-          addMessage('system', `🎙️ 已唤醒，请说命令...`);
+          // TTS 播放中：跳过消息更新，但仍切换模式（允许打断）
+          if (!ttsPlaying) {
+            removeLastMessage('system');
+            addMessage('system', `🎙️ 已唤醒，请说命令...`);
+          }
           asrMode.value = 'listening';
         },
         onCommand: async (text) => {
           if (text && text.trim()) {
             asrMode.value = 'processing';
-            removeLastMessage('system');
+            if (!ttsPlaying) removeLastMessage('system');
             const completed = await handleVoiceInput(text);
             // 只有正常完成（未被打断）才回到等待模式
             if (completed && isRecording && realtimeASR && realtimeASR.isRunning) {
@@ -234,7 +238,7 @@ async function toggleServerASR() {
         // 普通模式回调
         onResult: async (text) => {
           if (text && text.trim()) {
-            removeLastMessage('system');
+            if (!ttsPlaying) removeLastMessage('system');
             await handleVoiceInput(text);
           }
           isRecording = false;
@@ -244,6 +248,7 @@ async function toggleServerASR() {
 
         // 通用回调
         onError: (error) => {
+          if (ttsPlaying) return;
           removeLastMessage('system');
           addMessage('error', '语音识别失败: ' + error);
           isRecording = false;
@@ -251,10 +256,12 @@ async function toggleServerASR() {
           realtimeASR = null;
         },
         onSpeechStart: () => {
+          if (ttsPlaying) return;
           removeLastMessage('system');
           addMessage('system', '🎤 正在聆听...');
         },
         onSpeechEnd: () => {
+          if (ttsPlaying) return;
           removeLastMessage('system');
           addMessage('system', '正在识别...');
         },
@@ -331,9 +338,12 @@ async function handleVoiceInput(userText) {
     // Step 2: TTS - 立即朗读回复（绘图前，可被打断）
     if (chatResult.type === 'draw_intent' || chatResult.type === 'modify') {
       try {
+        ttsPlaying = true;
         await tts.speak(replyText);
       } catch (ttsErr) {
         console.warn('TTS 播放失败:', ttsErr);
+      } finally {
+        ttsPlaying = false;
       }
 
       // TTS 期间可能被新指令打断
@@ -350,16 +360,22 @@ async function handleVoiceInput(userText) {
 
       // Step 4: TTS - 绘图完成后提示
       try {
+        ttsPlaying = true;
         await tts.speak('绘图完成');
       } catch (ttsErr) {
         console.warn('TTS 播放失败:', ttsErr);
+      } finally {
+        ttsPlaying = false;
       }
     } else {
       // 非绘图类型的回复，直接朗读
       try {
+        ttsPlaying = true;
         await tts.speak(replyText);
       } catch (ttsErr) {
         console.warn('TTS 播放失败:', ttsErr);
+      } finally {
+        ttsPlaying = false;
       }
     }
     return true;

@@ -8,9 +8,11 @@
 - 🎨 两种绘图方式 — SVG 矢量图 + AI 文生图
 - 🖼️ 图生图编辑 — 基于已生成图片进行修改
 - 🗣️ 智能对话 — 支持语音修正、取消、重试
-- 🔊 语音反馈 — TTS 实时播报状态和结果
+- 🔊 语音反馈 — TTS 实时播报状态和结果（12 种音色可选，含方言）
 - 🎯 服务端 VAD — 自动检测语音结束，无需手动停止
 - 🔔 唤醒词模式 — 持续监听，说出唤醒词后才进入命令模式，支持拼音模糊匹配
+- ⚡ 命令打断 — TTS 朗读期间可说出新命令打断，自动取消旧任务
+- 📜 历史查看 — 底部缩略图条，点击回看任意历史绘图
 - ⚙️ 可配置 — TTS/LLM/文生图可切换 provider，唤醒词/灵敏度可自定义
 
 ## 技术栈
@@ -50,7 +52,10 @@
 
 - WebSocket 实时语音识别 + 服务端 VAD 自动停止
 - 语音交互控制流程（ASR → LLM 理解 → 绘图 → TTS 反馈）
+- 唤醒词模式 + 拼音模糊匹配（同音字容错）
+- TTS 朗读期间可打断，自动取消旧任务
 - 图生图修改（基于原图进行编辑）
+- 绘图历史缩略图条，点击回看
 - SVG/文生图自动判断 + 用户语音切换
 - 完整的错误处理和降级策略
 
@@ -129,7 +134,7 @@ npm run dev
 | `asr.stopWords` | 停止词，逗号分隔（匹配后退出命令模式，回到等待唤醒词状态） |
 | `asr.sensitivity` | 唤醒词匹配灵敏度，30-90，值越高匹配越严格（默认 60） |
 | `tts.provider` | `"browser"` 使用浏览器 TTS，`"server"` 使用服务端 TTS（Qwen） |
-| `tts.serverConfig.model` | TTS 模型（`qwen3-tts-flash`、`qwen3-tts-instruct-flash`） |
+| `tts.serverConfig.voice` | TTS 音色（Cherry、Serena、Ethan、Moon 等 12 种，含方言） |
 | `llm.provider` | LLM Provider（`"openai"` 或 `"anthropic"`） |
 | `imageGen.provider` | 文生图 Provider（`"agnes"`、`"openai"`、`"qwen"`、`"zhipu"`） |
 
@@ -205,6 +210,8 @@ AI-voice-painting/
 | F11: 配置面板   | ✅ 已完成 | ConfigModal 弹窗配置             |
 | F12: 唤醒词     | ✅ 已完成 | 拼音模糊匹配 + 停止词 + 灵敏度  |
 | F13: 历史查看   | ✅ 已完成 | 绘图历史缩略图条，点击回看     |
+| F14: 命令打断   | ✅ 已完成 | TTS 朗读期间可打断，新指令覆盖旧指令 |
+| F15: TTS 音色   | ✅ 已完成 | 12 个音色下拉选择，仅 qwen3-tts-flash |
 
 ## 支持的文生图 Provider
 
@@ -226,8 +233,7 @@ AI-voice-painting/
 | Provider | 模型 | 说明 |
 |----------|------|------|
 | browser | Speech Synthesis | 浏览器原生，无需 API Key |
-| qwen | qwen3-tts-flash | 通义语音合成，HTTP API |
-| qwen | qwen3-tts-instruct-flash | 通义语音合成，指令控制语速、情感 |
+| qwen | qwen3-tts-flash | 通义语音合成，HTTP API，12 种音色 |
 
 ## 相关文档
 
