@@ -31,27 +31,28 @@
 
 ```
 ┌─ 浏览器 (Vue 3) ─────────────────────────────────────┐
-│  ┌─ 语音引擎 ───────┐  ┌─ 展示面板 ────────────────┐ │
-│  │ AudioWorklet VAD │  │ 💬 对话记录（滚动）       │ │
-│  │ → ASR 服务       │  │ 🖼 画布（SVG/图片）       │ │
-│  │ ← TTS 播放       │  │ 🔊 语音波形指示          │ │
-│  └──────────────────┘  └───────────────────────────┘ │
+│  ┌─ 语音引擎 ───────────────┐  ┌─ 展示面板 ────────┐ │
+│  │ ScriptProcessorNode      │  │ 💬 对话记录       │ │
+│  │ → PCM 16kHz 采集         │  │ 🖼 画布           │ │
+│  │ → WebSocket 流式发送     │  │ 🔊 语音状态指示   │ │
+│  │ ← 识别结果 + VAD 事件    │  │                   │ │
+│  └──────────────────────────┘  └───────────────────┘ │
 └─────────────────────┬─────────────────────────────────┘
-                      │ HTTP / SSE
+                      │ HTTP / SSE / WebSocket
 ┌─ Express 后端 ──────┴─────────────────────────────────┐
 │                                                       │
-│  POST /api/chat    → LLM 理解意图 + 判断绘图方式       │
-│                      返回 { intent, method, prompt }   │
-│                                                       │
-│  POST /api/confirm → 用户确认，执行绘图                │
-│                      触发 /api/draw/svg 或 /api/draw/img│
-│                                                       │
+│  POST /api/chat      → LLM 理解意图 + 判断绘图方式    │
 │  POST /api/draw/svg  → LLM 生成 SVG 代码              │
-│  POST /api/draw/img  → 调用文生图 API（OpenAI 兼容）   │
-│  POST /api/asr       → 语音转文字（可配置 ASR 服务）   │
-│  POST /api/tts       → 文字转语音（可配置 TTS 服务）   │
+│  POST /api/draw/img  → 调用文生图 API                 │
+│  POST /api/tts       → 文字转语音（Qwen TTS）         │
 │  GET  /api/config    → 返回当前配置                    │
 │  SSE  /api/stream    → 流式推送 LLM 输出 + 绘图进度    │
+│                                                       │
+│  WS /api/asr/stream  → 实时语音识别（WebSocket 代理）  │
+│    ├─ 浏览器发送 PCM 音频帧                            │
+│    ├─ 服务端转发至 Qwen Realtime ASR API               │
+│    ├─ 服务端 VAD 自动检测语音开始/结束                  │
+│    └─ 识别结果实时返回浏览器                            │
 │                                                       │
 │  ┌─ 配置管理 ──────────────────────────────────────┐  │
 │  │ config.json: ASR / TTS / LLM / 文生图 全部可配  │  │
@@ -64,33 +65,39 @@
 ### 单次绘图流程
 
 ```
-1. 用户说话 → VAD 检测到人声 → 开始录音 → 停顿 1.5s → 自动结束
+1. 用户点击麦克风按钮 → 建立 WebSocket 连接 → 开始采集 PCM 音频
      ↓
-2. POST /api/asr ← 音频数据 → 返回文字
+2. 音频帧实时发送至服务端 → 服务端转发至 Qwen Realtime ASR
      ↓
-3. POST /api/chat ← 文字 → LLM 处理
-   ├── VAD 过滤层：判断是否为有效绘图指令
-   │   - 无效（咳嗽、嗯啊、环境音）→ 丢弃，无声返回
-   │   - 有效 → 继续
+3. 服务端 VAD 检测到语音开始 → 前端显示"🎤 正在聆听..."
+     ↓
+4. 服务端 VAD 检测到静音（silence_duration_ms: 400ms）→ 自动停止采集
+     ↓
+5. Qwen 返回识别结果 → 前端收到文字
+     ↓
+6. POST /api/chat ← 文字 → LLM 处理
    ├── 意图理解 + 提示词优化
    ├── 判断绘图方式（SVG / 文生图）
    └── 返回 { intent, method, prompt }
      ↓
-4. TTS 播放："准备用SVG画一幅暖色调的海边日落，要开始吗？"
+7. TTS 播放回复 → 执行绘图 → TTS 播放"绘图完成"
      ↓
-5. 用户回应:
-   - "好"/"开始"/"画吧" → POST /api/confirm
-   - "改成文生图" → 回到步骤 3，修改 method
-   - "不要"/"算了" → 取消，等待新指令
-   - "把XX改成XX" → 回退修改 prompt
-     ↓
-6. /api/confirm → 执行绘图
-   ┌─ SVG: LLM 生成 SVG 代码 → 返回 <svg>...</svg> → 前端渲染
-   └─ 文生图: 调用文生图 API → 返回 URL → 前端展示
-     ↓
-7. TTS 播放："画好了，不满意告诉我想怎么改"
-     ↓
-8. 回到步骤 1，等待下一句
+8. 回到步骤 1，等待下次点击
+```
+
+### WebSocket 实时 ASR 协议
+
+```
+浏览器 → 服务端:
+  { type: "audio", audio: "<base64 PCM>" }   // 音频帧
+  { type: "finish" }                          // 手动结束
+
+服务端 → 浏览器:
+  { type: "ready" }                           // 会话就绪
+  { type: "input_audio_buffer.speech_started" }  // VAD: 开始说话
+  { type: "input_audio_buffer.speech_stopped" }  // VAD: 停止说话
+  { type: "conversation.item.input_audio_transcription.completed", transcript: "..." }
+  { type: "error", error: { message: "..." } }
 ```
 
 ### 确认模式配置
@@ -105,9 +112,10 @@
 
 ```
 用户: "把天空调暗一点"
-  → ASR → LLM 判断为"修改"类型
+  → Realtime ASR（VAD 自动停止）→ 识别文字
+  → LLM 判断为"修改"类型
   → 如果是 SVG: 直接修改代码重新渲染
-  → 如果是图片: 用原 prompt + "天空调暗" 重新生成（分阶段实现，后续支持局部编辑）
+  → 如果是图片: 用原 prompt + "天空调暗" 重新生成
   → TTS 反馈结果
 ```
 
@@ -127,23 +135,32 @@
 }
 ```
 
-### POST /api/confirm
+### POST /api/draw/svg
 ```
-请求: { method: "svg" | "image", prompt: string }
-响应 (SVG): { type: "svg", content: "<svg>...</svg>" }
-响应 (图片): { type: "image", url: "..." }
+请求: { prompt: string }
+响应: { content: "<svg>...</svg>" }
 ```
 
-### POST /api/asr
+### POST /api/draw/img
 ```
-请求: FormData { audio: Blob }
-响应: { text: string, confidence: number }
+请求: { prompt: string, image?: string }
+响应: { url: "https://..." }
 ```
 
 ### POST /api/tts
 ```
-请求: { text: string, voice?: string }
-响应: { audio: Blob } 或流式音频
+请求: { text: string }
+响应: { audio: "<base64 mp3>" }
+```
+
+### WebSocket /api/asr/stream
+```
+实时语音识别，基于 Qwen Realtime ASR + 服务端 VAD
+
+模型: qwen3-asr-flash-realtime
+协议: WSS → wss://dashscope.aliyuncs.com/api-ws/v1/realtime
+音频格式: PCM 16kHz 16bit
+VAD 配置: threshold=0.0, silence_duration_ms=400
 ```
 
 ## SSE 流式事件规范
@@ -213,45 +230,32 @@ data: {"stage": "asr", "code": "RECOGNITION_FAILED", "message": "语音识别失
 ```json
 {
   "asr": {
-    "provider": "browser",
-    "config": {
-      "language": "zh-CN"
-    },
     "serverConfig": {
-      "provider": "openai",
-      "apiKey": "",
-      "baseUrl": "",
-      "model": "whisper-1"
+      "apiKey": "DashScope API Key",
+      "model": "qwen3-asr-flash-realtime",
+      "language": "zh"
     }
   },
   "tts": {
-    "provider": "browser",
-    "config": {
-      "language": "zh-CN",
-      "rate": 1.0,
-      "pitch": 1.0
-    },
+    "provider": "server",
     "serverConfig": {
-      "provider": "openai",
-      "apiKey": "",
-      "baseUrl": "",
-      "model": "tts-1",
-      "voice": "alloy"
+      "apiKey": "DashScope API Key",
+      "baseUrl": "https://dashscope.aliyuncs.com",
+      "model": "qwen3-tts-flash",
+      "voice": "Cherry"
     }
   },
   "llm": {
     "provider": "openai",
     "apiKey": "",
     "baseUrl": "",
-    "model": "gpt-4o",
-    "anthropicApiKey": "",
-    "anthropicModel": "claude-sonnet-4-20250514"
+    "model": "gpt-4o"
   },
   "imageGen": {
-    "provider": "openai",
+    "provider": "agnes",
     "apiKey": "",
-    "baseUrl": "",
-    "model": "dall-e-3"
+    "baseUrl": "https://apihub.agnes-ai.com/v1",
+    "model": "agnes-image-2.0-flash"
   },
   "interaction": {
     "confirmMode": "always",
@@ -259,6 +263,12 @@ data: {"stage": "asr", "code": "RECOGNITION_FAILED", "message": "语音识别失
   }
 }
 ```
+
+**说明：**
+- ASR 仅支持服务端模式（WebSocket + VAD），无需配置 provider
+- TTS 支持浏览器原生（Web Speech API）和服务端（Qwen TTS）两种模式
+- LLM 支持 OpenAI 兼容 API（如 DeepSeek）
+- 文生图支持 Agnes、OpenAI、Qwen 等多个 provider
 
 ## LLM 提示词设计
 

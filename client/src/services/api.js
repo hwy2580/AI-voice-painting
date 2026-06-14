@@ -112,27 +112,6 @@ export async function saveConfig(config) {
 }
 
 /**
- * 服务端 ASR
- * @param {Blob} audioBlob - 音频数据
- */
-export async function serverASR(audioBlob) {
-  const formData = new FormData();
-  formData.append('audio', audioBlob, 'recording.webm');
-
-  const response = await fetch('/api/asr', {
-    method: 'POST',
-    body: formData,
-  });
-
-  if (!response.ok) {
-    const error = await response.json();
-    throw new Error(error.error || 'ASR 请求失败');
-  }
-
-  return await response.json();
-}
-
-/**
  * 服务端 TTS
  * @param {string} text - 要合成的文本
  */
